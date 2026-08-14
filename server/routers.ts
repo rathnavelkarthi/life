@@ -35,6 +35,22 @@ const directorContextSchema = z.object({
       date: z.string(),
     }),
   ),
+  habits: z.array(
+    z.object({
+      title: z.string(),
+      stat: z.string(),
+      xp: z.number(),
+      streak: z.number(),
+      checkedInToday: z.boolean(),
+    }),
+  ),
+  activeGoals: z.array(
+    z.object({
+      title: z.string(),
+      stat: z.string(),
+      xp: z.number(),
+    }),
+  ),
 });
 
 export const appRouter = router({
@@ -69,6 +85,15 @@ export const appRouter = router({
           .slice(-15)
           .map((e) => `- [${e.category}] ${e.title} (${e.date})`)
           .join("\n");
+        const habitLines = ctx.habits
+          .map(
+            (h) =>
+              `- ${h.title} (${h.stat}, ${h.xp} XP/check-in, ${h.streak} day streak, ${h.checkedInToday ? "checked in today" : "not checked in today"})`,
+          )
+          .join("\n");
+        const goalLines = ctx.activeGoals
+          .map((g) => `- ${g.title} (${g.stat}, ${g.xp} XP when completed)`)
+          .join("\n");
 
         const systemPrompt = `You are the AI "Life Director" — the game master of LifeOS, an app that turns the player's real life into an RPG progression system.
 
@@ -86,6 +111,12 @@ ${missionLines || "(none yet)"}
 
 Recent life events logged on the timeline:
 ${eventLines || "(none yet)"}
+
+Active habits:
+${habitLines || "(none yet)"}
+
+Active goals (big quests):
+${goalLines || "(none yet)"}
 
 Rules for your replies:
 1. Talk like a game master / life coach hybrid. Motivational, direct, occasionally dramatic ("MISSION AVAILABLE" style energy) but grounded in their real data.

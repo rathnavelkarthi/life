@@ -3,10 +3,11 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
-import { lightHaptic, mediumHaptic } from "@/components/game/ui";
+import { HudHeader, lightHaptic, mediumHaptic } from "@/components/game/ui";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { useGame } from "@/lib/game/store";
+import { useThemeContext } from "@/lib/theme-provider";
 
 const AVATARS = ["🧑‍💻", "🦸", "🥷", "🧙", "🧝", "👩‍🚀", "🤴", "👸", "🦊", "🐉", "🧑‍🎤", "🧑‍🔬"];
 const CLASSES = ["Nomad", "Builder", "Hustler", "Scholar", "Creator", "Rogue", "Paladin", "Ranger"];
@@ -21,6 +22,7 @@ export default function SettingsScreen() {
   if (!game.loaded) return null;
 
   const { profile } = game.state;
+  const theme = useThemeContext();
 
   return (
     <ScreenContainer edges={["top", "left", "right", "bottom"]}>
@@ -34,12 +36,38 @@ export default function SettingsScreen() {
         >
           <IconSymbol name="chevron.left" size={24} color={colors.foreground} />
         </Pressable>
-        <Text className="text-xl font-extrabold text-foreground">Character Settings</Text>
+        <Text className="text-xl font-extrabold text-foreground" style={{ fontFamily: "SpaceGrotesk-Bold" }}>Character Settings</Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        {/* Theme toggle */}
+        <View className="rounded-2xl p-4 mb-5 flex-row items-center justify-between bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+          <View className="flex-row items-center gap-3">
+            <IconSymbol name={theme.colorScheme === "dark" ? "moon.fill" : "sun.max.fill"} size={20} color={colors.gold} />
+            <Text className="text-sm font-semibold text-foreground">Dark Mode</Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              mediumHaptic();
+              const { colorScheme, setColorScheme } = theme;
+              setColorScheme(colorScheme === "dark" ? "light" : "dark");
+            }}
+            style={({ pressed }) => ({
+              width: 52,
+              height: 30,
+              borderRadius: 15,
+              backgroundColor: colors.primary,
+              alignItems: theme.colorScheme === "dark" ? "flex-end" : "flex-start",
+              padding: 3,
+              transform: [{ scale: pressed ? 0.95 : 1 }],
+            })}
+          >
+            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: "#fff" }} />
+          </Pressable>
+        </View>
+
         {/* Avatar picker */}
-        <Text className="text-base font-bold text-foreground mb-2">Avatar</Text>
+        <HudHeader title="Avatar" />
         <View className="flex-row flex-wrap gap-2 mb-5">
           {AVATARS.map((a) => {
             const selected = profile.avatar === a;
@@ -69,7 +97,7 @@ export default function SettingsScreen() {
         </View>
 
         {/* Name */}
-        <Text className="text-base font-bold text-foreground mb-2">Hero Name</Text>
+        <HudHeader title="Hero Name" />
         <View className="flex-row gap-2 mb-5">
           <TextInput
             value={name}
@@ -120,7 +148,7 @@ export default function SettingsScreen() {
         </View>
 
         {/* Class */}
-        <Text className="text-base font-bold text-foreground mb-2">Character Class</Text>
+        <HudHeader title="Character Class" />
         <View className="flex-row flex-wrap gap-2 mb-5">
           {CLASSES.map((c) => {
             const selected = profile.className === c;

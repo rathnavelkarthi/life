@@ -12,10 +12,14 @@ import React, {
 import { evaluateAchievements, SEED_ACHIEVEMENTS } from "./achievements";
 import {
   applyXp as applyXpFn,
+  checkInHabit,
   levelFromXp,
   type Achievement,
   type EventCategory,
+  type Goal,
   type GameState,
+  type Habit,
+  type HabitCheckInResult,
   type JournalEntry,
   type LifeEvent,
   type Mission,
@@ -37,6 +41,8 @@ export const DEFAULT_STATE: GameState = {
   events: [],
   achievements: SEED_ACHIEVEMENTS.map((a) => ({ ...a })),
   journal: [],
+  habits: [],
+  goals: [],
 };
 
 export interface XpGainEvent {
@@ -61,6 +67,12 @@ interface GameContextValue {
   streak: () => number;
   completedCount: () => number;
   addJournalEntry: (entry: Omit<JournalEntry, "id" | "createdAt">) => void;
+  addHabit: (h: Omit<Habit, "id" | "checkIns" | "createdAt">) => void;
+  deleteHabit: (id: string) => void;
+  checkInHabit: (id: string) => HabitCheckInResult | null;
+  addGoal: (g: Omit<Goal, "id" | "status" | "createdAt">) => void;
+  completeGoal: (id: string) => XpGainEvent | null;
+  deleteGoal: (id: string) => void;
   clearAll: () => void;
   level: number;
 }
@@ -261,6 +273,84 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const addHabit = useCallback(
+    (h: Omit<Habit, "id" | "checkIns" | "createdAt">) => {
+      const habit: Habit = { ...h, id: `hb-${Date.now()}`, checkIns: [], createdAt: Date.now() };
+      persist({ ...stateRef.current, habits: [...stateRef.current.habits, habit] });
+    },
+    [persist],
+  );
+
+  const deleteHabit = useCallback(
+    (id: string) => {
+      persist({
+        ...stateRef.current,
+        habits: stateRef.current.habits.filter((h) => h.id !== id),
+      });
+    },
+    [persist],
+  );
+
+  const checkInHabitAction = useCallback(
+    (id: string): HabitCheckInResult | null => {
+      const s = stateRef.current;
+      const habit = s.habits.find((h) => h.id === id);
+      if (!habit) return null;
+      const today = todayString();
+      const result = checkInHabit(habit, s.xp, today);
+      if (result.alreadyChecked) return result;
+      const next: GameState = {
+        ...s,
+        xp: s.xp + result.xp,
+        habits: s.habits.map((h) => (h.id === id ? { ...h, checkIns: [...h.checkIns, today] } : h)),
+      };
+      const evalResult = evaluateAchievements(next);
+      next.achievements = evalResult.all;
+      persist(next);
+      return result;
+    },
+    [persist],
+  );
+
+  const addGoal = useCallback(
+    (g: Omit<Goal, "id" | "status" | "createdAt">) => {
+      const goal: Goal = { ...g, id: `gl-${Date.now()}`, status: "active", createdAt: Date.now() };
+      persist({ ...stateRef.current, goals: [...stateRef.current.goals, goal] });
+    },
+    [persist],
+  );
+
+  const completeGoal = useCallback(
+    (id: string): XpGainEvent | null => {
+      const s = stateRef.current;
+      const goal = s.goals.find((g) => g.id === id && g.status === "active");
+      if (!goal) return null;
+      const xpResult = applyXpFn(s.xp, goal.xp);
+      const next: GameState = {
+        ...s,
+        xp: xpResult.xpAfter,
+        goals: s.goals.map((g) =>
+          g.id === id ? { ...g, status: "completed" as const, completedAt: Date.now() } : g,
+        ),
+      };
+      const evalResult = evaluateAchievements(next);
+      next.achievements = evalResult.all;
+      persist(next);
+      return { xp: goal.xp, leveledUp: xpResult.leveledUp, levelAfter: xpResult.levelAfter };
+    },
+    [persist],
+  );
+
+  const deleteGoal = useCallback(
+    (id: string) => {
+      persist({
+        ...stateRef.current,
+        goals: stateRef.current.goals.filter((g) => g.id !== id),
+      });
+    },
+    [persist],
+  );
+
   const clearAll = useCallback(() => {
     persist({ ...DEFAULT_STATE, missions: generateMissions(todayString(), []) });
     AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
@@ -285,6 +375,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       streak,
       completedCount,
       addJournalEntry,
+      addHabit,
+      deleteHabit,
+      checkInHabit: checkInHabitAction,
+      addGoal,
+      completeGoal,
+      deleteGoal,
       clearAll,
       level,
     }),
@@ -304,6 +400,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       streak,
       completedCount,
       addJournalEntry,
+      addHabit,
+      deleteHabit,
+      checkInHabitAction,
+      addGoal,
+      completeGoal,
+      deleteGoal,
       clearAll,
       level,
     ],

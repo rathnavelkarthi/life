@@ -175,7 +175,7 @@ export default function TimelineScreen() {
                 />
               </View>
               <View
-                className="flex-1 rounded-2xl p-3"
+                className="flex-1 rounded-2xl p-3 bg-surface"
                 style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
               >
                 <View className="flex-row items-center justify-between">
@@ -239,7 +239,7 @@ export default function TimelineScreen() {
 
       {showAdd && (
         <View
-          className="mx-5 mb-3 p-4 rounded-2xl gap-3"
+          className="mx-5 mb-3 p-4 rounded-2xl gap-3 bg-surface"
           style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary }}
         >
           <Text className="text-base font-bold text-foreground">Log a Life Event</Text>

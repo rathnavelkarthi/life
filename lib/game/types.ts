@@ -99,6 +99,8 @@ export interface GameState {
   events: LifeEvent[];
   achievements: Achievement[];
   journal: JournalEntry[];
+  habits: Habit[];
+  goals: Goal[];
 }
 
 /** XP required to reach level n+1 from level n. */
@@ -146,5 +148,76 @@ export function applyXp(stateXp: number, amount: number): XpResult {
     levelBefore: levelFromXp(before),
     levelAfter: levelFromXp(after),
     leveledUp: levelFromXp(after) > levelFromXp(before),
+  };
+}
+
+// ── Habits & Goals (V2) ──────────────────────────────────────────────
+
+export interface Habit {
+  id: string;
+  title: string;
+  stat: StatKey;
+  xp: number; // XP granted each check-in
+  checkIns: string[]; // YYYY-MM-DD dates checked in (deduplicated)
+  createdAt: number;
+}
+
+export type GoalStatus = "active" | "completed";
+
+export interface Goal {
+  id: string;
+  title: string;
+  note?: string;
+  stat: StatKey;
+  xp: number; // XP granted when completed
+  createdAt: number;
+  status: GoalStatus;
+  completedAt?: number;
+}
+
+export interface HabitCheckInResult {
+  xp: number;
+  leveledUp: boolean;
+  levelAfter: number;
+  newStreak: number;
+  alreadyChecked: boolean;
+}
+
+/** Consecutive check-in days ending at (or reaching) the given date. */
+export function habitStreak(checkIns: string[], asOf = new Date()): number {
+  const dates = Array.from(new Set(checkIns)).sort().reverse();
+  if (dates.length === 0) return 0;
+  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  const today = fmt(asOf);
+  const yesterday = (() => {
+    const d = new Date(asOf);
+    d.setDate(d.getDate() - 1);
+    return fmt(d);
+  })();
+  if (dates[0] !== today && dates[0] !== yesterday) return 0;
+  let count = 1;
+  for (let i = 1; i < dates.length; i++) {
+    const prev = new Date(dates[i - 1] + "T00:00:00");
+    const curr = new Date(dates[i] + "T00:00:00");
+    if (Math.round((prev.getTime() - curr.getTime()) / 86400000) === 1) count++;
+    else break;
+  }
+  return count;
+}
+
+export function checkInHabit(habit: Habit, stateXp: number, today: string): HabitCheckInResult {
+  const alreadyChecked = habit.checkIns.includes(today);
+  if (alreadyChecked) {
+    return { xp: 0, leveledUp: false, levelAfter: levelFromXp(stateXp), newStreak: habitStreak(habit.checkIns), alreadyChecked: true };
+  }
+  const xp = habit.xp;
+  const xpResult = applyXp(stateXp, xp);
+  const checkIns = [...habit.checkIns, today];
+  return {
+    xp,
+    leveledUp: xpResult.leveledUp,
+    levelAfter: xpResult.levelAfter,
+    newStreak: habitStreak(checkIns),
+    alreadyChecked: false,
   };
 }

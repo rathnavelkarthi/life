@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, Text, View } from "react-native";
 
 import { useColors } from "@/hooks/use-colors";
+import { cn } from "@/lib/utils";
 import { levelFromXp, xpToNextLevel, type StatDef } from "@/lib/game/types";
 
 export type XpGainEvent = {
@@ -181,5 +182,70 @@ export function XpToast({
         {leveledUp && <Text className="text-xs text-foreground mt-0.5">Your legend grows stronger</Text>}
       </View>
     </Animated.View>
+  );
+}
+
+/** HUD-style section header with a left accent rule. */
+export function HudHeader({ title, right }: { title: string; right?: React.ReactNode }) {
+  const colors = useColors();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 20, marginBottom: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ width: 3, height: 16, borderRadius: 2, backgroundColor: colors.gold }} />
+        <Text
+          style={{
+            fontFamily: "BarlowCondensed-SemiBold",
+            fontSize: 19,
+            letterSpacing: 2,
+            color: colors.muted,
+            textTransform: "uppercase",
+          }}
+        >
+          {title}
+        </Text>
+      </View>
+      {right}
+    </View>
+  );
+}
+
+/** Elevated card with consistent RPG styling. */
+export function HudCard({
+  children,
+  className,
+  style,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  style?: object;
+}) {
+  const colors = useColors();
+  return (
+    <View
+      // bg-surface is a Tailwind class driven by CSS variables, so it stays correct even when the
+      // JS palette is frozen by a static web render; inline colors.surface backs up native apps.
+      className={cn("bg-surface rounded-3xl p-4", className)}
+      style={[
+        {
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 20,
+          padding: 16,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** Small numeric display using the display font. */
+export function HudNumber({ value, color, size = 34 }: { value: string; color: string; size?: number }) {
+  return (
+    <Text style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: size, lineHeight: size * 1.1, color, fontWeight: "700" as const }}>
+      {value}
+    </Text>
   );
 }

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Appearance, View, useColorScheme as useSystemColorScheme } from "react-native";
 import { colorScheme as nativewindColorScheme, vars } from "nativewind";
 
@@ -11,9 +12,19 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+const THEME_STORAGE_KEY = "lifeos-theme-v1";
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useSystemColorScheme() ?? "light";
-  const [colorScheme, setColorSchemeState] = useState<ColorScheme>(systemScheme);
+  // Persist the user's scheme choice; default to dark (RPG HUD identity).
+  const [colorScheme, setColorSchemeState] = useState<ColorScheme>("dark");
+  const [hydrated, setHydrated] = useState(false);
+
+  // Apply the default dark scheme immediately so the first paint never flashes white.
+  useEffect(() => {
+    applyScheme("dark");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const applyScheme = useCallback((scheme: ColorScheme) => {
     nativewindColorScheme.set(scheme);
@@ -32,11 +43,24 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setColorScheme = useCallback((scheme: ColorScheme) => {
     setColorSchemeState(scheme);
     applyScheme(scheme);
+    AsyncStorage.setItem(THEME_STORAGE_KEY, scheme).catch(() => {});
   }, [applyScheme]);
 
   useEffect(() => {
-    applyScheme(colorScheme);
-  }, [applyScheme, colorScheme]);
+    AsyncStorage.getItem(THEME_STORAGE_KEY)
+      .then((saved) => {
+        if (saved === "light" || saved === "dark") {
+          setColorSchemeState(saved);
+          applyScheme(saved);
+        }
+        setHydrated(true);
+      })
+      .catch(() => setHydrated(true));
+  }, [applyScheme]);
+
+  useEffect(() => {
+    if (hydrated) applyScheme(colorScheme);
+  }, [applyScheme, colorScheme, hydrated]);
 
   const themeVariables = useMemo(
     () =>
@@ -44,12 +68,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         "color-primary": SchemeColors[colorScheme].primary,
         "color-background": SchemeColors[colorScheme].background,
         "color-surface": SchemeColors[colorScheme].surface,
+        "color-surface2": SchemeColors[colorScheme].surface2,
         "color-foreground": SchemeColors[colorScheme].foreground,
         "color-muted": SchemeColors[colorScheme].muted,
         "color-border": SchemeColors[colorScheme].border,
         "color-success": SchemeColors[colorScheme].success,
         "color-warning": SchemeColors[colorScheme].warning,
         "color-error": SchemeColors[colorScheme].error,
+        "color-gold": SchemeColors[colorScheme].gold,
+        "color-magenta": SchemeColors[colorScheme].magenta,
       }),
     [colorScheme],
   );
@@ -61,7 +88,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }),
     [colorScheme, setColorScheme],
   );
-  console.log(value, themeVariables)
 
   return (
     <ThemeContext.Provider value={value}>

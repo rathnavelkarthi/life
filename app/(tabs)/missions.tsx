@@ -87,7 +87,7 @@ export default function MissionsScreen() {
           const stat = STAT_BY_KEY[m.stat];
           return (
             <View
-              className="rounded-2xl p-4"
+              className="rounded-2xl p-4 bg-surface"
               style={{
                 backgroundColor: colors.surface,
                 borderWidth: 1,

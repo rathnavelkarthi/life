@@ -110,3 +110,21 @@ export const EVENT_CATEGORY_XP: Record<string, number> = {
 };
 
 export { POOL };
+
+/**
+ * Pick a recommended mission: the highest-XP available mission whose stat is
+ * currently the player's weakest (least category XP earned). Falls back to
+ * the highest available mission.
+ */
+export function recommendedMission(missions: Mission[], completedAll: Mission[]): Mission | null {
+  const available = missions.filter((m) => m.date === todayString() && m.status === "available");
+  if (available.length === 0) return null;
+  const statXp: Record<string, number> = {};
+  for (const m of completedAll) {
+    if (m.status === "completed") statXp[m.stat] = (statXp[m.stat] ?? 0) + m.xp;
+  }
+  const weakest = [...available].sort(
+    (a, b) => (statXp[a.stat] ?? 0) - (statXp[b.stat] ?? 0) || b.xp - a.xp,
+  )[0];
+  return weakest ?? available.sort((a, b) => b.xp - a.xp)[0];
+}

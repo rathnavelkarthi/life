@@ -1,8 +1,10 @@
 import "@/global.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import * as Font from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, View, Text } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 import { Platform } from "react-native";
@@ -30,6 +32,18 @@ export const unstable_settings = {
 export default function RootLayout() {
   const initialInsets = initialWindowMetrics?.insets ?? DEFAULT_WEB_INSETS;
   const initialFrame = initialWindowMetrics?.frame ?? DEFAULT_WEB_FRAME;
+
+  const [fontsLoaded, setFontsLoaded] = useState(false);
+
+  useEffect(() => {
+    Font.loadAsync({
+      "SpaceGrotesk-Bold": require("@expo-google-fonts/space-grotesk/700Bold"),
+      "SpaceGrotesk-Medium": require("@expo-google-fonts/space-grotesk/500Medium"),
+      "BarlowCondensed-SemiBold": require("@expo-google-fonts/barlow-condensed/600SemiBold"),
+    })
+      .then(() => setFontsLoaded(true))
+      .catch(() => setFontsLoaded(true));
+  }, []);
 
   const [insets, setInsets] = useState<EdgeInsets>(initialInsets);
   const [frame, setFrame] = useState<Rect>(initialFrame);
@@ -102,6 +116,12 @@ export default function RootLayout() {
   if (shouldOverrideSafeArea) {
     return (
       <ThemeProvider>
+        {!fontsLoaded && (
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0A0D14" }}>
+            <ActivityIndicator size="large" color="#FACC15" />
+            <Text style={{ color: "#8B96AA", marginTop: 16, fontSize: 14 }}>Loading LifeOS…</Text>
+          </View>
+        )}
         <SafeAreaProvider initialMetrics={providerInitialMetrics}>
           <SafeAreaFrameContext.Provider value={frame}>
             <SafeAreaInsetsContext.Provider value={insets}>
@@ -115,6 +135,12 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider>
+      {!fontsLoaded && (
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0A0D14" }}>
+          <ActivityIndicator size="large" color="#FACC15" />
+          <Text style={{ color: "#8B96AA", marginTop: 16, fontSize: 14 }}>Loading LifeOS…</Text>
+        </View>
+      )}
       <SafeAreaProvider initialMetrics={providerInitialMetrics}>{content}</SafeAreaProvider>
     </ThemeProvider>
   );

@@ -2,7 +2,7 @@ import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
-import { lightHaptic, successHaptic } from "@/components/game/ui";
+import { HudHeader, lightHaptic, successHaptic } from "@/components/game/ui";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { useGame } from "@/lib/game/store";
@@ -45,29 +45,31 @@ export default function StatsScreen() {
   return (
     <ScreenContainer>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-        <Text className="text-[11px] font-bold tracking-[2px] text-muted">PLAYER STATS</Text>
-        <Text className="text-2xl font-extrabold text-foreground mb-4">
+        <Text className="text-[11px] font-bold tracking-[2px] text-muted" style={{ fontFamily: "BarlowCondensed-SemiBold", textTransform: "uppercase", letterSpacing: 2 }}>
+          PLAYER STATS
+        </Text>
+        <Text className="text-2xl font-extrabold text-foreground mb-4" style={{ fontFamily: "SpaceGrotesk-Bold" }}>
           {game.state.profile.name} — Level {level}
         </Text>
 
         {/* Overview cards */}
         <View className="flex-row gap-3 mb-4">
-          <View className="flex-1 rounded-2xl p-4" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+          <View className="flex-1 rounded-2xl p-4 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
             <Text className="text-2xl font-extrabold" style={{ color: colors.gold }}>{todayTotal}</Text>
             <Text className="text-xs text-muted mt-1">XP today</Text>
           </View>
-          <View className="flex-1 rounded-2xl p-4" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+          <View className="flex-1 rounded-2xl p-4 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
             <Text className="text-2xl font-extrabold text-foreground">{completed.length}</Text>
             <Text className="text-xs text-muted mt-1">Missions done</Text>
           </View>
-          <View className="flex-1 rounded-2xl p-4" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+          <View className="flex-1 rounded-2xl p-4 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
             <Text className="text-2xl font-extrabold" style={{ color: colors.magenta }}>{game.streak()}</Text>
             <Text className="text-xs text-muted mt-1">Day streak</Text>
           </View>
         </View>
 
         {/* Weekly chart */}
-        <Text className="text-base font-bold text-foreground mb-2">Last 7 Days</Text>
+        <HudHeader title="Last 7 Days" />
         <View
           className="flex-row items-end justify-between rounded-2xl p-4 gap-2"
           style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, height: 150 }}
@@ -94,9 +96,14 @@ export default function StatsScreen() {
         </View>
 
         {/* Achievements */}
-        <Text className="text-base font-bold text-foreground mt-6 mb-2">
-          Achievements <Text className="text-sm text-muted">({unlocked.length}/{game.state.achievements.length})</Text>
-        </Text>
+        <HudHeader
+          title="Achievements"
+          right={
+            <Text className="text-sm text-muted">
+              {unlocked.length}/{game.state.achievements.length}
+            </Text>
+          }
+        />
         <View className="flex-row flex-wrap gap-3">
           {game.state.achievements.map((a) => {
             const isUnlocked = !!a.unlockedAt;
@@ -122,8 +129,8 @@ export default function StatsScreen() {
         </View>
 
         {/* Stat list recap */}
-        <Text className="text-base font-bold text-foreground mt-6 mb-2">Stat Classes</Text>
-        <View className="rounded-2xl p-4 gap-3" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+        <HudHeader title="Stat Classes" />
+        <View className="rounded-2xl p-4 gap-3 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
           {STAT_DEFS.map((s, i) => {
             // Same deterministic stat-XP model as the home HUD so the two
             // screens stay consistent.

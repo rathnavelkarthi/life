@@ -5,7 +5,7 @@ import { SymbolWeight, SymbolViewProps } from "expo-symbols";
 import { ComponentProps } from "react";
 import { OpaqueColorValue, type StyleProp, type TextStyle } from "react-native";
 
-type IconMapping = Record<SymbolViewProps["name"], ComponentProps<typeof MaterialIcons>["name"]>;
+type IconMapping = Partial<Record<SymbolViewProps["name"], ComponentProps<typeof MaterialIcons>["name"]>>;
 type IconSymbolName = keyof typeof MAPPING;
 
 /**
@@ -42,6 +42,13 @@ const MAPPING = {
   "message.fill": "chat",
   "calendar": "calendar-today",
   "star.fill": "star",
+  "flag.fill": "flag",
+  "target": "track-changes",
+  "book.fill": "menu-book",
+  "person.crop.circle": "account-circle",
+  "moon.fill": "dark-mode",
+  "sun.max.fill": "light-mode",
+  "exclamationmark.triangle.fill": "warning",
 } as IconMapping;
 
 /**

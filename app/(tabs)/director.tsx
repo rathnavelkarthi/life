@@ -18,7 +18,8 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { trpc } from "@/lib/trpc";
 import { useGame } from "@/lib/game/store";
-import { levelFromXp, xpToNextLevel } from "@/lib/game/types";
+import { habitStreak, levelFromXp, xpToNextLevel } from "@/lib/game/types";
+import { recommendedMission } from "@/lib/game/missions";
 
 const QUICK_PROMPTS = [
   "What should I focus on today?",
@@ -48,12 +49,21 @@ export default function DirectorScreen() {
     const yesterday = missions.filter((m) => m.date === yesterdayStr && m.status === "completed").length;
     const nextXp = xpToNextLevel(xp);
     const xpNeeded = Math.max(1, nextXp.next - nextXp.current);
+    const habits = game.state.habits;
+    const today2 = new Date().toISOString().slice(0, 10);
+    const habitsChecked = habits.filter((h) => h.checkIns.includes(today2)).length;
+    const activeGoals = game.state.goals.filter((g) => g.status === "active");
+    const rec = recommendedMission(missions, missions);
     return {
       name: profile.name,
       level,
       xpNeeded,
       todayCompleted: today,
       yesterdayCompleted: yesterday,
+      habitsChecked,
+      habitsTotal: habits.length,
+      activeGoalsCount: activeGoals.length,
+      rec,
     };
   }, [game.state]);
 
@@ -70,6 +80,17 @@ export default function DirectorScreen() {
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, 15)
       .map((e) => ({ category: e.category, title: e.title, date: e.date }));
+    const today = new Date().toISOString().slice(0, 10);
+    const habits = game.state.habits.map((h) => ({
+      title: h.title,
+      stat: h.stat,
+      xp: h.xp,
+      streak: habitStreak(h.checkIns),
+      checkedInToday: h.checkIns.includes(today),
+    }));
+    const activeGoals = game.state.goals
+      .filter((g) => g.status === "active")
+      .map((g) => ({ title: g.title, stat: g.stat, xp: g.xp }));
     return {
       name: game.state.profile.name,
       level: briefing.level,
@@ -80,6 +101,8 @@ export default function DirectorScreen() {
       todayPotentialXp: game.potentialToday(),
       recentMissions,
       recentEvents,
+      habits,
+      activeGoals,
     };
   }, [game, briefing.level]);
 
@@ -151,7 +174,7 @@ export default function DirectorScreen() {
 
         {/* Briefing card */}
         <View
-          className="mx-5 mb-2 p-4 rounded-2xl"
+          className="mx-5 mb-2 p-4 rounded-2xl bg-surface"
           style={{
             backgroundColor: colors.surface,
             borderWidth: 1,
@@ -167,9 +190,16 @@ export default function DirectorScreen() {
             <Text className="font-bold text-foreground">{briefing.yesterdayCompleted}</Text> missions; you've knocked out{" "}
             <Text className="font-bold text-foreground">{briefing.todayCompleted}</Text> today.
           </Text>
-          <Text className="text-sm font-semibold mt-2" style={{ color: colors.gold }}>
-            ⚡ Recommended mission: crush every mission on today's board — the biggest XP is yours for the taking.
-          </Text>
+          <View className="mt-2">
+            {briefing.rec ? (
+              <Text className="text-sm font-semibold" style={{ color: colors.gold }}>
+                ⚡ Recommended mission: {briefing.rec.title} (+{briefing.rec.xp} XP)
+              </Text>
+            ) : null}
+            <Text className="text-sm text-muted mt-1">
+              Habits checked in: <Text className="font-bold text-foreground">{briefing.habitsChecked}/{briefing.habitsTotal}</Text> · Active quests: <Text className="font-bold text-foreground">{briefing.activeGoalsCount}</Text>
+            </Text>
+          </View>
         </View>
 
         {/* Chat */}
@@ -187,7 +217,7 @@ export default function DirectorScreen() {
                 style={{ maxWidth: "82%" }}
               >
                 <View
-                  className="rounded-2xl px-4 py-3"
+                  className="rounded-2xl px-4 py-3 bg-surface"
                   style={{
                     backgroundColor: isUser ? colors.primary : colors.surface,
                     borderWidth: 1,
