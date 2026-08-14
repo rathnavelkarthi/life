@@ -1,0 +1,284 @@
+import { useMutation } from "@tanstack/react-query";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+
+import { ScreenContainer } from "@/components/screen-container";
+import { lightHaptic } from "@/components/game/ui";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { useColors } from "@/hooks/use-colors";
+import { trpc } from "@/lib/trpc";
+import { useGame } from "@/lib/game/store";
+import { levelFromXp, xpToNextLevel } from "@/lib/game/types";
+
+const QUICK_PROMPTS = [
+  "What should I focus on today?",
+  "If you were me, what would you do?",
+  "How do I reach the next level fastest?",
+  "Review my last week",
+];
+
+export default function DirectorScreen() {
+  const colors = useColors();
+  const game = useGame();
+  const chatMutation = trpc.director.chat.useMutation();
+  const [input, setInput] = useState("");
+  const flatListRef = useRef<FlatList>(null);
+
+  const messages = game.state.journal;
+
+  const briefing = useMemo(() => {
+    const { profile, xp, missions } = game.state;
+    const level = levelFromXp(xp);
+    const today = missions.filter((m) => m.status === "completed").length;
+    const yesterdayStr = (() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      return d.toISOString().slice(0, 10);
+    })();
+    const yesterday = missions.filter((m) => m.date === yesterdayStr && m.status === "completed").length;
+    const nextXp = xpToNextLevel(xp);
+    const xpNeeded = Math.max(1, nextXp.next - nextXp.current);
+    return {
+      name: profile.name,
+      level,
+      xpNeeded,
+      todayCompleted: today,
+      yesterdayCompleted: yesterday,
+    };
+  }, [game.state]);
+
+  useEffect(() => {
+    flatListRef.current?.scrollToEnd({ animated: true });
+  }, [messages.length]);
+
+  const directorContext = useMemo(() => {
+    const recentMissions = game.state.missions
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 15)
+      .map((m) => ({ title: m.title, stat: m.stat, xp: m.xp, date: m.date, status: m.status }));
+    const recentEvents = game.state.events
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 15)
+      .map((e) => ({ category: e.category, title: e.title, date: e.date }));
+    return {
+      name: game.state.profile.name,
+      level: briefing.level,
+      xp: game.state.xp,
+      className: game.state.profile.className,
+      streak: game.streak(),
+      completedCount: game.completedCount(),
+      todayPotentialXp: game.potentialToday(),
+      recentMissions,
+      recentEvents,
+    };
+  }, [game, briefing.level]);
+
+  const send = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || chatMutation.isPending) return;
+    lightHaptic();
+    game.addJournalEntry({ role: "user", content: trimmed });
+    setInput("");
+    chatMutation.mutate(
+      {
+        messages: [
+          ...game.state.journal,
+          { role: "user" as const, content: trimmed },
+        ]
+          .slice(-20)
+          .map((m) => ({
+            role: m.role === "director" ? ("assistant" as const) : ("user" as const),
+            content: m.content,
+          })),
+        context: directorContext,
+      },
+      {
+        onSuccess: (res) => {
+          if (res.content) {
+            game.addJournalEntry({ role: "director", content: res.content });
+          } else {
+            game.addJournalEntry({
+              role: "director",
+              content: "The Director is offline right now. Complete some missions and check back — every XP you earn sharpens my memory of how you play the game of life.",
+            });
+          }
+        },
+        onError: () => {
+          game.addJournalEntry({
+            role: "director",
+            content: "Signal lost for a moment. Retry when you're ready — your missions won't wait.",
+          });
+        },
+      },
+    );
+  };
+
+  const greeting = useMemo(() => {
+    const hour = new Date().getHours();
+    const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+    return `${greet}, ${briefing.name}.`;
+  }, [briefing]);
+
+  return (
+    <ScreenContainer edges={["top", "left", "right"]}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={0}
+      >
+        <View className="px-5 pt-2 pb-2 flex-row items-center gap-2">
+          <View
+            className="w-9 h-9 rounded-full items-center justify-center"
+            style={{ backgroundColor: colors.magenta + "33" }}
+          >
+            <Text style={{ fontSize: 18 }}>🤖</Text>
+          </View>
+          <View className="flex-1">
+            <Text className="text-lg font-extrabold text-foreground">AI Life Director</Text>
+            <Text className="text-[11px] text-muted">Your game master · Level {briefing.level} intel</Text>
+          </View>
+        </View>
+
+        {/* Briefing card */}
+        <View
+          className="mx-5 mb-2 p-4 rounded-2xl"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.primary + "55",
+            borderLeftWidth: 3,
+            borderLeftColor: colors.primary,
+          }}
+        >
+          <Text className="text-base font-bold text-foreground">{greeting}</Text>
+          <Text className="text-sm text-muted mt-1.5 leading-5">
+            You are <Text className="font-bold text-foreground">{briefing.xpNeeded.toLocaleString()} XP</Text> away from{" "}
+            <Text className="font-bold text-foreground">Level {briefing.level + 1}</Text>. Yesterday you completed{" "}
+            <Text className="font-bold text-foreground">{briefing.yesterdayCompleted}</Text> missions; you've knocked out{" "}
+            <Text className="font-bold text-foreground">{briefing.todayCompleted}</Text> today.
+          </Text>
+          <Text className="text-sm font-semibold mt-2" style={{ color: colors.gold }}>
+            ⚡ Recommended mission: crush every mission on today's board — the biggest XP is yours for the taking.
+          </Text>
+        </View>
+
+        {/* Chat */}
+        <FlatList
+          ref={flatListRef}
+          data={messages}
+          keyExtractor={(m) => m.id}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }}
+          onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+          renderItem={({ item }) => {
+            const isUser = item.role === "user";
+            return (
+              <View
+                className={isUser ? "self-end mb-2" : "self-start mb-2"}
+                style={{ maxWidth: "82%" }}
+              >
+                <View
+                  className="rounded-2xl px-4 py-3"
+                  style={{
+                    backgroundColor: isUser ? colors.primary : colors.surface,
+                    borderWidth: 1,
+                    borderColor: isUser ? colors.primary : colors.border,
+                    borderBottomRightRadius: isUser ? 4 : 16,
+                    borderBottomLeftRadius: isUser ? 16 : 4,
+                  }}
+                >
+                  <Text
+                    className="text-sm leading-5"
+                    style={{ color: isUser ? "#0B0E12" : colors.foreground, fontWeight: isUser ? "600" : "400" }}
+                  >
+                    {item.content}
+                  </Text>
+                </View>
+              </View>
+            );
+          }}
+          ListEmptyComponent={
+            <View className="items-center mt-8 gap-3 px-6">
+              <Text style={{ fontSize: 40 }}>🎮</Text>
+              <Text className="text-sm text-muted text-center leading-5">
+                Ask me anything: what to focus on, how to level faster, or "if you were me, what would you do?"
+              </Text>
+            </View>
+          }
+        />
+
+        {/* Quick prompts */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {QUICK_PROMPTS.map((p) => (
+              <Pressable
+                key={p}
+                onPress={() => send(p)}
+                style={({ pressed }) => ({
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 16,
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  transform: [{ scale: pressed ? 0.96 : 1 }],
+                })}
+              >
+                <Text style={{ fontSize: 12, fontWeight: "600", color: colors.foreground }}>{p}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </ScrollView>
+
+        {/* Input */}
+        <View className="flex-row items-center gap-2 px-5 pt-2 pb-3" style={{ backgroundColor: colors.background }}>
+          <TextInput
+            value={input}
+            onChangeText={setInput}
+            placeholder="Ask your Life Director…"
+            placeholderTextColor={colors.muted}
+            returnKeyType="send"
+            onSubmitEditing={() => send(input)}
+            className="flex-1 text-base text-foreground"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 22,
+              paddingHorizontal: 16,
+              height: 44,
+            }}
+          />
+          <Pressable
+            onPress={() => send(input)}
+            disabled={chatMutation.isPending}
+            style={({ pressed }) => ({
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: chatMutation.isPending ? colors.muted : colors.primary,
+              alignItems: "center",
+              justifyContent: "center",
+              transform: [{ scale: pressed ? 0.95 : 1 }],
+            })}
+          >
+            {chatMutation.isPending ? (
+              <ActivityIndicator size="small" color="#0B0E12" />
+            ) : (
+              <IconSymbol name="paperplane.fill" size={18} color="#0B0E12" />
+            )}
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </ScreenContainer>
+  );
+}

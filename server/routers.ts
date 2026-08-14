@@ -1,7 +1,41 @@
+import { z } from "zod";
+
 import { COOKIE_NAME } from "../shared/const.js";
 import { getSessionCookieOptions } from "./_core/cookies";
+import { invokeLLM } from "./_core/llm";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
+
+const chatMessageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+});
+
+const directorContextSchema = z.object({
+  name: z.string(),
+  level: z.number(),
+  xp: z.number(),
+  className: z.string(),
+  streak: z.number(),
+  completedCount: z.number(),
+  todayPotentialXp: z.number(),
+  recentMissions: z.array(
+    z.object({
+      title: z.string(),
+      stat: z.string(),
+      xp: z.number(),
+      date: z.string(),
+      status: z.string(),
+    }),
+  ),
+  recentEvents: z.array(
+    z.object({
+      category: z.string(),
+      title: z.string(),
+      date: z.string(),
+    }),
+  ),
+});
 
 export const appRouter = router({
   // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
@@ -17,12 +51,77 @@ export const appRouter = router({
     }),
   }),
 
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  director: router({
+    chat: publicProcedure
+      .input(
+        z.object({
+          messages: z.array(chatMessageSchema),
+          context: directorContextSchema,
+        }),
+      )
+      .mutation(async ({ input }) => {
+        const ctx = input.context;
+        const missionLines = ctx.recentMissions
+          .slice(-15)
+          .map((m) => `- ${m.title} (${m.stat}, ${m.xp} XP, ${m.date}, ${m.status})`)
+          .join("\n");
+        const eventLines = ctx.recentEvents
+          .slice(-15)
+          .map((e) => `- [${e.category}] ${e.title} (${e.date})`)
+          .join("\n");
+
+        const systemPrompt = `You are the AI "Life Director" — the game master of LifeOS, an app that turns the player's real life into an RPG progression system.
+
+About the player:
+- Name: ${ctx.name}
+- Character class: ${ctx.className}
+- Level: ${ctx.level}
+- XP: ${ctx.xp}
+- Current streak: ${ctx.streak} days
+- Missions completed ever: ${ctx.completedCount}
+- Today's potential XP from available missions: ${ctx.todayPotentialXp} XP
+
+Recent mission history:
+${missionLines || "(none yet)"}
+
+Recent life events logged on the timeline:
+${eventLines || "(none yet)"}
+
+Rules for your replies:
+1. Talk like a game master / life coach hybrid. Motivational, direct, occasionally dramatic ("MISSION AVAILABLE" style energy) but grounded in their real data.
+2. ALWAYS reference their actual stats, streak, missions, and events when giving advice. Use the numbers.
+3. When they ask "what should I focus on?" or "what would you do if you were me?", give a concrete recommendation tied to their biggest unfinished goal or weakest stat.
+4. Suggest concrete mission-style actions with estimated XP rewards when relevant.
+5. Keep replies short and punchy (2-5 sentences unless asked for more depth). No generic self-help platitudes.
+6. Encourage streaks and consistency; treat failures as "setback quests" to recover from.`;
+
+        try {
+          const result = await invokeLLM({
+            messages: [
+              { role: "system", content: systemPrompt },
+              ...input.messages.map((m) => ({
+                role: m.role,
+                content: m.content,
+              })),
+            ],
+            maxTokens: 800,
+          });
+          const choice = result.choices[0];
+          const content =
+            typeof choice.message.content === "string"
+              ? choice.message.content
+              : choice.message.content
+                  .map((p) => ("text" in p ? p.text : ""))
+                  .join("");
+          return { content, error: null as string | null };
+        } catch (err) {
+          return {
+            content: null as string | null,
+            error: err instanceof Error ? err.message : "Unknown error",
+          };
+        }
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;
