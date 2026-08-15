@@ -10,7 +10,9 @@ import { useGame } from "@/lib/game/store";
 import { trpc } from "@/lib/trpc";
 import { useThemeContext } from "@/lib/theme-provider";
 
-const AVATARS = ["🧑‍💻", "🦸", "🥷", "🧙", "🧝", "👩‍🚀", "🤴", "👸", "🦊", "🐉", "🧑‍🎤", "🧑‍🔬"];
+import { AvatarView, RATHNAVEL_AVATAR } from "@/components/avatar-view";
+
+const AVATARS = ["🦸", "🥷", "🧙", "🧝", "👩‍🚀", "🤴", "👸", "🦊", "🐉", "🧑‍🎤", "🧑‍🔬"];
 const CLASSES = ["Nomad", "Builder", "Hustler", "Scholar", "Creator", "Rogue", "Paladin", "Ranger"];
 
 export default function SettingsScreen() {
@@ -102,14 +104,14 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
 
-        {/* Avatar picker */}
+        {/* Avatar picker — the real Rathnavel photo is always the first pick */}
         <HudHeader title="Avatar" />
         <View className="flex-row flex-wrap gap-2 mb-5">
-          {AVATARS.map((a) => {
+          {[RATHNAVEL_AVATAR, ...AVATARS].map((a, i) => {
             const selected = profile.avatar === a;
             return (
               <Pressable
-                key={a}
+                key={i}
                 onPress={() => {
                   game.updateProfile({ avatar: a });
                   mediumHaptic();
@@ -126,7 +128,7 @@ export default function SettingsScreen() {
                   transform: [{ scale: pressed ? 0.94 : 1 }],
                 })}
               >
-                <Text style={{ fontSize: 26 }}>{a}</Text>
+                <AvatarView avatar={a} size={48} />
               </Pressable>
             );
           })}

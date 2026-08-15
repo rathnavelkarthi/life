@@ -21,6 +21,10 @@ import type { EdgeInsets, Metrics, Rect } from "react-native-safe-area-context";
 import { trpc, createTRPCClient } from "@/lib/trpc";
 import { GameProvider } from "@/lib/game/store";
 import { initManusRuntime, subscribeSafeAreaInsets } from "@/lib/_core/manus-runtime";
+import { AppSplash } from "@/components/app-splash";
+import { PinGate } from "@/components/pin-gate";
+import { ScreenTimeGuard } from "@/components/screen-time-guard";
+import { useGame } from "@/lib/game/store";
 
 const DEFAULT_WEB_INSETS: EdgeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 const DEFAULT_WEB_FRAME: Rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -34,6 +38,7 @@ export default function RootLayout() {
   const initialFrame = initialWindowMetrics?.frame ?? DEFAULT_WEB_FRAME;
 
   const [fontsLoaded, setFontsLoaded] = useState(false);
+  const [splash, setSplash] = useState(true);
 
   useEffect(() => {
     Font.loadAsync({
@@ -93,6 +98,20 @@ export default function RootLayout() {
     };
   }, [initialInsets, initialFrame]);
 
+  // The discipline overlay needs the game store (XP fines), so it lives below
+  // the GameProvider alongside the stack.
+  const ScreenTimeGuardWrapper = () => {
+    const game = useGame();
+    return (
+      <ScreenTimeGuard
+        onFine={(amount) => game.fineXp(amount)}
+        pinUnlocked={true}
+      >
+        <View />
+      </ScreenTimeGuard>
+    );
+  };
+
   const content = (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <trpc.Provider client={trpcClient} queryClient={queryClient}>
@@ -105,8 +124,12 @@ export default function RootLayout() {
               <Stack.Screen name="oauth/callback" />
             </Stack>
             <StatusBar style="auto" />
+            <PinGate>
+              <ScreenTimeGuardWrapper />
+            </PinGate>
           </GameProvider>
         </QueryClientProvider>
+        <AppSplash visible={fontsLoaded && splash} onFinish={() => setSplash(false)} />
       </trpc.Provider>
     </GestureHandlerRootView>
   );

@@ -50,10 +50,51 @@ export default function FeedScreen() {
     [game.state],
   );
 
+  // Unique-key prefix used to dedupe auto-logged timeline events on re-claim.
+  const AUTO_PREFIX = "[Twin] ";
+
   const claimSection = (id: SectionId) => {
     const idx = sections.findIndex((s) => s.id === id);
     if (idx < 0 || sections[idx].claimed || twinEventSources.has(sections[idx].subtitle)) return;
     const xp = sections[idx].xp;
+
+    const addTimelineEvents = () => {
+      // Auto-log real-world activity to the Life Timeline.
+      if (id === "github" && ghQuery.data?.kind === "ok") {
+        ghQuery.data.commits.slice(0, 3).forEach((c) => {
+          const key = `${AUTO_PREFIX}Commit: ${c.message}`;
+          if (!twinEventSources.has(key)) {
+            game.addEvent({
+              category: "project",
+              date: todayString(),
+              title: key,
+              note: `Pushed to ${c.repo} · ${new Date(c.date).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`,
+              stat: "builder",
+            });
+          }
+        });
+      }
+      if (id === "gmail" && gmailQuery.data && gmailQuery.data.messages.length > 0) {
+        // Key emails: prefer direct human senders over bulk/newsletter domains, then most recent.
+        const NOT_BULK = (from: string) =>
+          !/newsletter|digest|noreply|no-reply|hello@|news@mail|marketing|promo/i.test(from);
+        const personal = gmailQuery.data.messages.filter((m) => NOT_BULK(m.from));
+        const keyEmails = personal.length > 0 ? personal.slice(0, 2) : gmailQuery.data.messages.slice(0, 1);
+        keyEmails.forEach((m) => {
+          const key = `${AUTO_PREFIX}Email: ${m.subject}`;
+          if (!twinEventSources.has(key)) {
+            game.addEvent({
+              category: "decision",
+              date: todayString(),
+              title: key,
+              note: `From ${m.from} · ${m.date}`,
+              stat: "knowledge",
+            });
+          }
+        });
+      }
+    };
+
     const result = game.addEvent({
       category: "achievement",
       date: todayString(),
@@ -61,6 +102,7 @@ export default function FeedScreen() {
       note: `[${sections[idx].title} signal synced]`,
       stat: "builder",
     });
+    addTimelineEvents();
     setSections((prev) => prev.map((s) => (s.id === id ? { ...s, claimed: true } : s)));
     if (result) {
       successHaptic();
@@ -165,7 +207,7 @@ export default function FeedScreen() {
       {gmailQuery.data && (
         <View className="gap-3">
           <Text className="text-sm text-muted">
-            {gmailQuery.data.messages.length} recent emails · rathnavelkarthi1@gmail.com
+            {gmailQuery.data.messages.length} recent emails · key emails log to your Timeline when claimed
           </Text>
           {gmailQuery.data.messages.map((m, i) => (
             <View

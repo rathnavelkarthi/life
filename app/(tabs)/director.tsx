@@ -16,9 +16,10 @@ import { ScreenContainer } from "@/components/screen-container";
 import { lightHaptic } from "@/components/game/ui";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { trpc } from "@/lib/trpc";
 import { useGame } from "@/lib/game/store";
-import { habitStreak, levelFromXp, xpToNextLevel } from "@/lib/game/types";
+import { evaluateDebuffs, habitStreak, levelFromXp, xpToNextLevel } from "@/lib/game/types";
 import { recommendedMission } from "@/lib/game/missions";
 
 const QUICK_PROMPTS = [
@@ -104,6 +105,31 @@ export default function DirectorScreen() {
     const activeGoals = game.state.goals
       .filter((g) => g.status === "active")
       .map((g) => ({ title: g.title, stat: g.stat, xp: g.xp }));
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const yesterdayKey = (() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      return d.toISOString().slice(0, 10);
+    })();
+    const d2Ago = (() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 2);
+      return d.toISOString().slice(0, 10);
+    })();
+    // GitHub commits today (commits sorted newest-first)
+    const commitsToday =
+      ghQuery.data?.kind === "ok"
+        ? ghQuery.data.commits.filter((c) => c.date.startsWith(todayKey)).length
+        : 0;
+    const lastCommitAt =
+      ghQuery.data?.kind === "ok" && ghQuery.data.commits.length > 0
+        ? new Date(ghQuery.data.commits[0].date).getTime()
+        : 0;
+    const debuffs = evaluateDebuffs(game.state).map((d) => ({
+      label: d.label,
+      description: d.description,
+      stat: d.stat ?? "",
+    }));
     return {
       name: game.state.profile.name,
       level: briefing.level,
@@ -116,8 +142,43 @@ export default function DirectorScreen() {
       recentEvents,
       habits,
       activeGoals,
+      debuffs,
+      gold: game.state.gold,
+      missionsCompletedYesterday: game.state.missions.filter(
+        (m) => m.date === yesterdayKey && m.status === "completed",
+      ).length,
+      missionsCompleted2DaysAgo: game.state.missions.filter(
+        (m) => m.date === d2Ago && m.status === "completed",
+      ).length,
+      githubCommitsToday: commitsToday,
+      lastGithubCommitAt: lastCommitAt,
+      screenTimeViolations: 0,
+      hour: new Date().getHours(),
     };
-  }, [game, briefing.level]);
+  }, [game, briefing.level, ghQuery.data]);
+
+  // Screen-time violation count is loaded async from the guard's storage key.
+  const [violations, setViolations] = useState(0);
+  useEffect(() => {
+    AsyncStorage.getItem("lifeos_screen_time.v1")
+      .then((raw) => {
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        const todayKeyNow = new Date().toISOString().slice(0, 10);
+        setViolations(
+          parsed.lastViolationDate === todayKeyNow ? Number(parsed.violationsToday) || 0 : 0,
+        );
+      })
+      .catch(() => {});
+  }, []);
+
+  // Inject violations into the last context shape (kept in sync via ref).
+  const violationsRef = useRef(violations);
+  violationsRef.current = violations;
+  const directorContextWithViolations = useMemo(() => {
+    if (directorContext.screenTimeViolations === violationsRef.current) return directorContext;
+    return { ...directorContext, screenTimeViolations: violationsRef.current };
+  }, [directorContext]);
 
   const send = (text: string) => {
     const trimmed = text.trim();
@@ -136,7 +197,7 @@ export default function DirectorScreen() {
             role: m.role === "director" ? ("assistant" as const) : ("user" as const),
             content: m.content,
           })),
-        context: directorContext,
+        context: directorContextWithViolations,
       },
       {
         onSuccess: (res) => {

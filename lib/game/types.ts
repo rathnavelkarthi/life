@@ -92,15 +92,45 @@ export interface Profile {
   createdAt: number;
 }
 
+export type DebuffId = "fatigue" | "isolation";
+
+export interface Debuff {
+  id: DebuffId;
+  label: string;
+  emoji: string;
+  description: string;
+  /** Percentage cut to XP gains, e.g. 0.2 = -20%. */
+  xpPenaltyPct: number;
+  /** Stat that was dormant and triggered this debuff. */
+  stat: StatKey;
+  /** Epoch ms when the debuff began. */
+  startedAt: number;
+}
+
+/** Reward the player can buy with gold in the Loot Store. */
+export interface Reward {
+  id: string;
+  title: string;
+  description: string;
+  emoji: string;
+  kind: "real" | "cosmetic";
+  cost: number; // gold
+  claimedAt?: number;
+}
+
 export interface GameState {
   profile: Profile;
   xp: number;
+  gold: number;
   missions: Mission[];
   events: LifeEvent[];
   achievements: Achievement[];
   journal: JournalEntry[];
   habits: Habit[];
   goals: Goal[];
+  rewards: Reward[];
+  /** Stat key → epoch ms of its most recent XP/mission/habit activity (decay tracking). */
+  lastActive: Record<StatKey, number>;
 }
 
 /** XP required to reach level n+1 from level n. */
@@ -203,6 +233,48 @@ export function habitStreak(checkIns: string[], asOf = new Date()): number {
     else break;
   }
   return count;
+}
+
+const DORMANT_THRESHOLD_MS = 72 * 60 * 60 * 1000;
+
+/** Derive active debuffs from the state. Health/Social dormant 72h → debuffs. */
+export function evaluateDebuffs(state: GameState, now = Date.now()): Debuff[] {
+  const debuffs: Debuff[] = [];
+  for (const def of STAT_DEFS) {
+    const last = state.lastActive[def.key] ?? state.profile.createdAt;
+    if (def.key !== "health" && def.key !== "social") continue;
+    if (now - last > DORMANT_THRESHOLD_MS) {
+      if (def.key === "health") {
+        debuffs.push({
+          id: "fatigue",
+          label: "Fatigue",
+          emoji: "😴",
+          description: "Health stat dormant 72h+ — XP multiplier cut by 20%.",
+          xpPenaltyPct: 0.2,
+          stat: "health",
+          startedAt: last + DORMANT_THRESHOLD_MS,
+        });
+      } else {
+        debuffs.push({
+          id: "isolation",
+          label: "Isolation",
+          emoji: "🕸️",
+          description: "Social stat dormant 72h+ — XP multiplier cut by 20%.",
+          xpPenaltyPct: 0.2,
+          stat: "social",
+          startedAt: last + DORMANT_THRESHOLD_MS,
+        });
+      }
+    }
+  }
+  return debuffs;
+}
+
+/** Effective XP multiplier after debuffs (never below 0.5). */
+export function xpMultiplier(state: GameState, now = Date.now()): number {
+  const debuffs = evaluateDebuffs(state, now);
+  const penalty = debuffs.reduce((sum, d) => sum + d.xpPenaltyPct, 0);
+  return Math.max(0.5, 1 - penalty);
 }
 
 export function checkInHabit(habit: Habit, stateXp: number, today: string): HabitCheckInResult {

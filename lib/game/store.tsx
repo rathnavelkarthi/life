@@ -10,6 +10,7 @@ import React, {
 } from "react";
 
 import { evaluateAchievements, SEED_ACHIEVEMENTS } from "./achievements";
+import { evaluateDebuffs, xpMultiplier, type Reward } from "./types";
 import {
   applyXp as applyXpFn,
   checkInHabit,
@@ -33,16 +34,26 @@ export const DEFAULT_STATE: GameState = {
   profile: {
     name: "Player",
     className: "Nomad",
-    avatar: "🧑‍💻",
+    avatar: "rathnavel",
     createdAt: Date.now(),
   },
   xp: 0,
+  gold: 0,
   missions: [],
   events: [],
   achievements: SEED_ACHIEVEMENTS.map((a) => ({ ...a })),
   journal: [],
   habits: [],
   goals: [],
+  rewards: [],
+  lastActive: {
+    builder: Date.now(),
+    wealth: Date.now(),
+    knowledge: Date.now(),
+    creativity: Date.now(),
+    social: Date.now(),
+    health: Date.now(),
+  },
 };
 
 export interface XpGainEvent {
@@ -62,6 +73,10 @@ interface GameContextValue {
   todayMissions: () => Mission[];
   potentialToday: () => number;
   addEvent: (e: Omit<LifeEvent, "id" | "createdAt">) => XpGainEvent | null;
+  /** Deduct XP as a penalty (never below 0, never levels down). */
+  fineXp: (amount: number) => void;
+  /** Buy a reward with gold; returns false if unaffordable/already claimed. */
+  claimReward: (rewardId: string) => boolean;
   deleteEvent: (id: string) => void;
   completedDays: () => Set<string>;
   streak: () => number;
@@ -106,6 +121,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
             ...DEFAULT_STATE,
             ...parsed,
             achievements: [...parsed.achievements, ...seeds],
+            gold: typeof parsed.gold === "number" ? parsed.gold : 0,
+            rewards: parsed.rewards ?? [],
+            lastActive: { ...DEFAULT_STATE.lastActive, ...parsed.lastActive },
           };
           const date = todayString();
           // ensure missions exist for today
@@ -145,11 +163,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const s = stateRef.current;
       const mission = s.missions.find((m) => m.id === id && m.status === "available");
       if (!mission) return null;
+      const debuffedXp = Math.round(mission.xp * xpMultiplier(s));
       const next: GameState = {
         ...s,
         missions: s.missions.map((m) => (m.id === id ? { ...m, status: "completed" as const } : m)),
+        lastActive: { ...s.lastActive, [mission.stat]: Date.now() },
+        gold: s.gold + Math.floor(debuffedXp / 25),
       };
-      const xpResult = applyXpFn(next.xp, mission.xp);
+      const xpResult = applyXpFn(next.xp, debuffedXp);
       next.xp = xpResult.xpAfter;
       const result = evaluateAchievements(next);
       next.achievements = result.all;
@@ -206,13 +227,17 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         ...stateRef.current,
         events: [...stateRef.current.events, event],
       };
-      const xpAmount = EVENT_CATEGORY_XP[e.category] ?? 25;
-      const xpResult = applyXpFn(next.xp, xpAmount);
-      next.xp = xpResult.xpAfter;
-      const result = evaluateAchievements(next);
-      next.achievements = result.all;
-      persist(next);
-      return { xp: xpAmount, leveledUp: xpResult.leveledUp, levelAfter: xpResult.levelAfter };
+      const debuffedXp = Math.round((EVENT_CATEGORY_XP[e.category] ?? 25) * xpMultiplier(stateRef.current));
+      const nextWithActive = e.stat
+        ? { ...next, lastActive: { ...next.lastActive, [e.stat]: Date.now() } }
+        : next;
+      const xpResult = applyXpFn(nextWithActive.xp, debuffedXp);
+      nextWithActive.xp = xpResult.xpAfter;
+      nextWithActive.gold = nextWithActive.gold + Math.floor(debuffedXp / 25);
+      const result = evaluateAchievements(nextWithActive);
+      nextWithActive.achievements = result.all;
+      persist(nextWithActive);
+      return { xp: debuffedXp, leveledUp: xpResult.leveledUp, levelAfter: xpResult.levelAfter };
     },
     [persist],
   );
@@ -226,6 +251,28 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     },
     [persist],
   );
+
+  const claimReward = useCallback((rewardId: string) => {
+    const s = stateRef.current;
+    const reward = s.rewards.find((r) => r.id === rewardId);
+    if (!reward || reward.claimedAt || s.gold < reward.cost) return false;
+    persist({
+      ...s,
+      gold: s.gold - reward.cost,
+      rewards: s.rewards.map((r) =>
+        r.id === rewardId ? { ...r, claimedAt: Date.now() } : r,
+      ),
+    });
+    return true;
+  }, [persist]);
+
+  const fineXp = useCallback((amount: number) => {
+    if (amount <= 0) return;
+    const s = stateRef.current;
+    const next = Math.max(0, s.xp - amount);
+    if (next === s.xp) return;
+    persist({ ...s, xp: next });
+  }, [persist]);
 
   const completedDays = useCallback(() => {
     const days = new Set<string>();
@@ -325,18 +372,21 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const s = stateRef.current;
       const goal = s.goals.find((g) => g.id === id && g.status === "active");
       if (!goal) return null;
-      const xpResult = applyXpFn(s.xp, goal.xp);
+      const debuffedXp = Math.round(goal.xp * xpMultiplier(s));
+      const xpResult = applyXpFn(s.xp, debuffedXp);
       const next: GameState = {
         ...s,
         xp: xpResult.xpAfter,
+        gold: s.gold + Math.floor(debuffedXp / 25),
         goals: s.goals.map((g) =>
           g.id === id ? { ...g, status: "completed" as const, completedAt: Date.now() } : g,
         ),
+        lastActive: { ...s.lastActive, [goal.stat]: Date.now() },
       };
       const evalResult = evaluateAchievements(next);
       next.achievements = evalResult.all;
       persist(next);
-      return { xp: goal.xp, leveledUp: xpResult.leveledUp, levelAfter: xpResult.levelAfter };
+      return { xp: debuffedXp, leveledUp: xpResult.leveledUp, levelAfter: xpResult.levelAfter };
     },
     [persist],
   );
@@ -370,6 +420,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       todayMissions,
       potentialToday,
       addEvent,
+      fineXp,
+      claimReward,
       deleteEvent,
       completedDays,
       streak,
@@ -395,6 +447,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       todayMissions,
       potentialToday,
       addEvent,
+      fineXp,
+      claimReward,
       deleteEvent,
       completedDays,
       streak,

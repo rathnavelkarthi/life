@@ -3,6 +3,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, ScrollView, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
+import { AvatarView } from "@/components/avatar-view";
+import { LootStore } from "@/components/loot-store";
+import { evaluateDebuffs } from "@/lib/game/types";
 import {
   HudCard,
   HudHeader,
@@ -148,7 +151,7 @@ export default function CharacterScreen() {
                 shadowRadius: 12,
               }}
             >
-              <Text style={{ fontSize: 52 }}>{profile.avatar}</Text>
+              <AvatarView avatar={profile.avatar} size={96} />
             </Animated.View>
           </Pressable>
 
@@ -166,18 +169,31 @@ export default function CharacterScreen() {
 
           <XpBar xp={xp} />
 
-          <View className="flex-row items-center gap-2 mt-4">
+          <View className="flex-row items-center gap-2 mt-4 flex-wrap justify-center">
             <StreakPill streak={game.streak()} />
             <View
               className="flex-row items-center gap-1 px-3 py-1.5 rounded-full bg-surface2"
-              style={{ borderWidth: 1, borderColor: colors.border }}
+              style={{ borderWidth: 1, borderColor: colors.gold + "66" }}
             >
-              <Text className="text-xs text-muted">Today</Text>
-              <Text className="text-sm font-bold text-foreground">
-                {todayCompleted}/{todayMissions.length}
-              </Text>
+              <Text className="text-xs">🪙</Text>
+              <Text className="text-sm font-bold" style={{ color: colors.gold }}>{game.state.gold}</Text>
+              <Text className="text-[10px] text-muted">gold</Text>
             </View>
           </View>
+
+          {(() => {
+            const debuffs = evaluateDebuffs(game.state);
+            return debuffs.length > 0 ? (
+              <View className="w-full mt-3 gap-1.5">
+                {debuffs.map((d) => (
+                  <View key={d.id} className="flex-row items-center gap-2 bg-error/10 border border-error/40 rounded-lg px-3 py-2">
+                    <Text className="text-base">{d.emoji}</Text>
+                    <Text className="text-error text-xs font-semibold flex-1">{d.label}: {d.description}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null;
+          })()}
 
           <Text className="text-xs text-muted mt-3 text-center">
               Today's potential XP: <Text className="font-bold" style={{ color: colors.primary }}>{potential} XP</Text>
@@ -331,6 +347,9 @@ export default function CharacterScreen() {
             />
           </HudCard>
         </View>
+
+        {/* Loot Store */}
+        <LootStore />
 
         {/* Quick actions */}
         <View className="flex-row gap-3 mt-6">

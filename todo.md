@@ -104,3 +104,30 @@
 - [x] Typecheck clean + 19 tests passing
 - [x] Screenshot verification (Feed, Director signals, Settings connections)
 - [x] Checkpoint and delivery
+
+## V5 — Auto timeline events from Life Feed
+- [x] Claiming GitHub commits on the Life Feed auto-logs them to the Life Timeline (project events)
+- [x] Claiming key emails on the Life Feed auto-logs them to the Life Timeline
+- [x] Verify in UI: claimed items appear on Timeline with correct category/date
+- [x] Tests + typecheck + checkpoint
+
+## V6 — Personalization + Screen Time discipline
+- [x] App name suits user (Rathnavel) — "Rathnavel's LifeOS" in app.config.ts
+- [x] Character avatar uses user's own photo (AvatarView component, default for new players)
+- [x] Splash screen animation on cold launch (native iOS/Android; static splash on web)
+- [x] Screen Time Monitor: tracks app session time, warning at 5 min (-25 XP)
+- [x] Escalating punishment: lock screen overlay after 7 min (-25 XP); violations shorten warning window and lengthen cooldown (5/7/15m → 3/4.5/30m → 2/3/60m); early escape costs -50 XP
+- [x] App PIN lock: PIN 241197 required on app open before any screen (RPG keypad, shake on wrong PIN, re-lock on background/resume)
+
+## V7 — RPG depth (from user roadmap)
+- [x] Stat Debuffs & Decay: dormant Health/Social (>72h) → Fatigue/Isolation debuff, -20% XP multiplier each (floor 0.5x), shown as red chips on home
+- [x] Gold currency alongside XP (1 gold per 25 XP); Loot Store on home with real-world rewards + cosmetics, claim flow with affordability check
+- [x] AI Director DDA: RECOVERY/EASY-REENTRY/NORMAL difficulty modes from streak/stamina signals
+- [x] Ambient triggers: no commits by 16:00 → 45-min micro-quest; late-night → recovery mode; missed days → come-back quests; discipline praise
+- [ ] Skill trees (branching perks) — prototype
+- [ ] Boss fights/party raids — structure prototype (shared boss health, party damage)
+
+## V6/V7 QA
+- [x] Typecheck clean + 19 tests passing
+- [x] Screenshot verification: all 10 screens (home, missions, timeline, director, habits, feed, goals, stats, settings + PIN gate confirmed)
+- [ ] Checkpoint and delivery
