@@ -319,3 +319,12 @@ Verified screens all render correctly:
 - /habits: shows PIN gate?? — habits screenshot showed PIN keypad! The ?pin=preview bypass may not apply to /habits because it's a different navigation load. Actually likely the screenshot for /habits was the PIN screen (bypass didn't fire; maybe routes under tabs share one JS bundle and the URL query only applies to root navigation on web SSR?). Need to verify /habits renders fine via separate capture.
 - /settings not yet captured (path /settings exists).
 TODO: capture /habits?pin=preview + /settings?pin=preview individually to confirm. Then checkpoint + deliver images.
+
+## Screen-time guard bug diagnosis (~17:10)
+User asks to "add screen time monitor with strict lock punishment and splash animation" — both exist since V6 checkpoint ad812a87.
+Bug found in components/screen-time-guard.tsx: endLock() (escape button) sets cooldownUntil → so immediately after locking, inCooldown is true → the "escape for -50 XP" button never renders; only countdown. Result: user locked with no way out until cooldown.
+Fix plan: import LIFEOS_PIN from ./pin-gate; render an inline 6-digit PIN entry in the lock overlay to escape (fine -50 XP, then cooldown). Remove cooldownUntil set in endLock? Keep cooldown as punishment AFTER escape (start it on escape). Simplest: cooldownUntil = Date.now() + cfg.cooldownMin*MS only when pressing escape; without escape, lock persists for... actually design: escape costs -50 XP; otherwise wait cooldownMin. So: escape → fine 50 → cooldown. Remove the "inCooldown" state entirely (cooldown starts only after escape). Countdown after escape is pointless (app is usable). So: delete cooldownUntil/cooldown logic; escape button always visible; lock persists until PIN entered.
+Timer: runs only on native (web skipped) — cannot demo on web preview; keep as is.
+Splash: components/app-splash.tsx wired in app/_layout.tsx content; web skips (static splash image only). Native plays animation.
+Screenshots delivered at /home/ubuntu/lifeos-screens/{01..10}-*.png
+Next: fix guard, typecheck, checkpoint, tell user both work on native device (Expo Go scan) not web preview.

@@ -1,7 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, AppState, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
+
+import { LIFEOS_PIN } from "@/components/pin-gate";
 
 /**
  * Screen Time Guard — the discipline system.
@@ -61,7 +63,8 @@ export function ScreenTimeGuard({
     cooldownUntil: null,
   });
   const [mode, setMode] = useState<"ok" | "warn" | "locked">("ok");
-  const [remaining, setRemaining] = useState(0);
+  const [pin, setPin] = useState("");
+  const [pinError, setPinError] = useState(false);
   const warnedRef = useRef(false);
   const lockedRef = useRef(false);
   const stateRef = useRef(state);
@@ -92,22 +95,42 @@ export function ScreenTimeGuard({
     AsyncStorage.setItem(GUARD_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
-  const endLock = useCallback(
-    (fine: boolean) => {
-      lockedRef.current = false;
-      if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (fine) onFine(50);
-      const cfg = getViolationConfig(stateRef.current.violationsToday);
-      const next: GuardState = {
-        ...stateRef.current,
-        totalSeconds: 0,
-        cooldownUntil: Date.now() + cfg.cooldownMin * MS,
-      };
-      persist(next);
-      setMode("ok");
-      warnedRef.current = false;
+  const endLock = useCallback(() => {
+    lockedRef.current = false;
+    if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    onFine(50);
+    const next: GuardState = {
+      ...stateRef.current,
+      totalSeconds: 0,
+      violationsToday: stateRef.current.violationsToday + 1,
+      lastViolationDate: todayKey(),
+    };
+    persist(next);
+    setMode("ok");
+    setPin("");
+    setPinError(false);
+    warnedRef.current = false;
+  }, [onFine, persist]);
+
+  const pressDigit = useCallback(
+    (d: string) => {
+      setPin((p) => {
+        if (p.length >= 6) return p;
+        const next = p + d;
+        if (next === LIFEOS_PIN) {
+          setTimeout(() => endLock(), 100);
+        } else if (next.length === 6) {
+          setPinError(true);
+          if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          setTimeout(() => {
+            setPin("");
+            setPinError(false);
+          }, 600);
+        }
+        return next;
+      });
     },
-    [onFine, persist],
+    [endLock],
   );
 
   // Tick while foreground
@@ -130,21 +153,13 @@ export function ScreenTimeGuard({
         if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         setMode("warn");
         onFine(25);
+        setPin("");
+        setPinError(false);
       }
     }, 1000);
     return () => clearInterval(interval);
   }, [onFine, persist]);
 
-  // Countdown during cooldown
-  useEffect(() => {
-    if (!state.cooldownUntil || mode !== "locked") return;
-    const t = setInterval(() => {
-      setRemaining(Math.max(0, state.cooldownUntil! - Date.now()));
-    }, 1000);
-    return () => clearInterval(t);
-  }, [state.cooldownUntil, mode]);
-
-  const inCooldown = state.cooldownUntil !== null && mode === "locked";
   const cfg = getViolationConfig(state.violationsToday);
 
   return (
@@ -186,9 +201,7 @@ export function ScreenTimeGuard({
       {/* Lock-out overlay */}
       {mode === "locked" && (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(6, 8, 12, 0.96)", zIndex: 180, alignItems: "center", justifyContent: "center", padding: 32 }]}>
-          <Animated.View style={{ transform: [{ scale: 1 }] }}>
-            <Text style={{ fontSize: 56, textAlign: "center" }}>🔒</Text>
-          </Animated.View>
+          <Text style={{ fontSize: 56, textAlign: "center" }}>🔒</Text>
           <Text style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: 22, color: "#F87171", marginTop: 20, textAlign: "center" }}>
             PHONE LOCKED
           </Text>
@@ -203,37 +216,56 @@ export function ScreenTimeGuard({
               lineHeight: 22,
             }}
           >
-            THE GAME MASTER HAS CONFISCATED{"\n"}YOUR DEVICE. {inCooldown ? `COOLDOWN ${fmt(remaining)}` : `VIOLATION #${Math.min(state.violationsToday + 1, 3)}`}
+            THE GAME MASTER HAS CONFISCATED{"\n"}YOUR DEVICE. VIOLATION #{Math.min(state.violationsToday + 1, 3)}
           </Text>
 
-          {inCooldown ? (
-            <View style={{ marginTop: 36, alignItems: "center", gap: 8 }}>
-              <Text style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: 32, color: "#ECEDEE" }}>{fmt(remaining)}</Text>
-              <Text style={{ fontSize: 13, color: "#6B7280" }}>Next break unlocked in</Text>
-            </View>
-          ) : (
-            <Pressable
-              onPress={() => endLock(true)}
-              style={({ pressed }) => ({
-                marginTop: 36,
-                paddingHorizontal: 28,
-                paddingVertical: 14,
-                borderRadius: 999,
-                backgroundColor: "#2EC4A8",
-                transform: [{ scale: pressed ? 0.96 : 1 }],
-              })}
-            >
-              <Text style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: 15, color: "#061016" }}>
-                I RETURNED FROM THE REAL WORLD (-50 XP)
-              </Text>
-            </Pressable>
-          )}
+          {/* PIN dots */}
+          <View style={{ marginTop: 28, flexDirection: "row", gap: 10, justifyContent: "center" }}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <View
+                key={i}
+                style={{
+                  width: 13,
+                  height: 13,
+                  borderRadius: 7,
+                  borderWidth: 1.5,
+                  borderColor: i < pin.length ? "#2EC4A8" : pinError ? "#F87171" : "#4B5563",
+                  backgroundColor: i < pin.length ? "#2EC4A8" : "transparent",
+                }}
+              />
+            ))}
+          </View>
 
-          {!inCooldown && (
-            <Text style={{ fontSize: 12, color: "#6B7280", marginTop: 16, textAlign: "center" }}>
-              Or wait {cfg.cooldownMin} min — but every violation makes the next lock{"\n"}come sooner and last longer.
-            </Text>
-          )}
+          {/* Keypad */}
+          <View style={{ marginTop: 26, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 14, maxWidth: 280 }}>
+            {["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((d, i) =>
+              d === "" ? (
+                <View key={`spacer-${i}`} style={{ width: 64, height: 60 }} />
+              ) : (
+                <Pressable
+                  key={d}
+                  onPress={() => (d === "⌫" ? setPin((p) => p.slice(0, -1)) : pressDigit(d))}
+                  style={({ pressed }) => ({
+                    width: 64,
+                    height: 60,
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: "#2D3B47",
+                    backgroundColor: "#0E141C",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    transform: [{ scale: pressed ? 0.92 : 1 }],
+                  })}
+                >
+                  <Text style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: 22, color: d === "⌫" ? "#9BA1A6" : "#ECEDEE" }}>{d}</Text>
+                </Pressable>
+              ),
+            )}
+          </View>
+
+          <Text style={{ fontSize: 12, color: "#6B7280", marginTop: 20, textAlign: "center" }}>
+            Enter your PIN to return (-50 XP fine).{"\n"}Each violation makes the next lock come sooner and last longer.
+          </Text>
         </View>
       )}
     </>
