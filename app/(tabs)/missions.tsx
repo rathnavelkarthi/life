@@ -1,7 +1,12 @@
-import React, { useState } from "react";
+// V10 Missions — "Today's Quests" per the reference mockup:
+// segmented Today/Upcoming/Completed tabs, date header with potential XP,
+// mission cards with COMPLETE action, custom mission FAB + form.
+
+import React, { useMemo, useState } from "react";
 import { FlatList, Pressable, Text, TextInput, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
+import { EmptyState, MissionCard, SegmentTabs } from "@/components/game/hud-v10";
 import {
   lightHaptic,
   mediumHaptic,
@@ -12,12 +17,17 @@ import {
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { useGame, todayString } from "@/lib/game/store";
-import { STAT_BY_KEY } from "@/lib/game/types";
+import { STAT_BY_KEY, type Mission } from "@/lib/game/types";
+
+type Segment = "Today" | "Upcoming" | "Completed";
 
 export default function MissionsScreen() {
   const colors = useColors();
   const game = useGame();
+
+  const [segment, setSegment] = useState<Segment>("Today");
   const [toast, setToast] = useState<XpGainEvent | null>(null);
+  const [toastKey, setToastKey] = useState(0);
   const [showAdd, setShowAdd] = useState(false);
   const [customTitle, setCustomTitle] = useState("");
   const [customXp, setCustomXp] = useState("100");
@@ -32,16 +42,25 @@ export default function MissionsScreen() {
     );
   }
 
-  const missions = game.todayMissions();
-  const available = missions.filter((m) => m.status === "available");
-  const completed = missions.filter((m) => m.status === "completed");
-  const potential = missions.filter((m) => m.status === "available").reduce((s, m) => s + m.xp, 0);
+  const missions = game.state.missions;
+  const today = todayString();
+
+  const { todayList, upcomingList, completedList } = useMemo(() => {
+    const todayList = missions.filter((m) => m.date === today && m.status === "available");
+    const upcomingList = missions.filter((m) => m.date > today && m.status === "available");
+    const completedList = missions.filter((m) => m.status === "completed");
+    return { todayList, upcomingList, completedList };
+  }, [missions, today]);
+
+  const list = segment === "Today" ? todayList : segment === "Upcoming" ? upcomingList : completedList;
+  const potential = segment === "Today" ? todayList.reduce((s, m) => s + m.xp, 0) : 0;
 
   const handleComplete = (id: string) => {
     const result = game.completeMission(id);
     if (result) {
       successHaptic();
       setToast(result);
+      setToastKey((k) => k + 1);
     }
   };
 
@@ -68,88 +87,57 @@ export default function MissionsScreen() {
     day: "numeric",
   });
 
+  const renderMission = ({ item: m }: { item: Mission }) => (
+    <MissionCard
+      title={m.title}
+      xp={m.xp}
+      stat={m.stat}
+      durationMin={m.durationMin}
+      priority={m.xp >= 250 ? "high" : undefined}
+      done={m.status === "completed"}
+      onPress={m.status === "available" ? () => handleComplete(m.id) : undefined}
+    />
+  );
+
   return (
     <ScreenContainer>
       <View className="px-5 pt-2 pb-3">
-        <Text className="text-[11px] font-bold tracking-[2px] text-muted">MISSION AVAILABLE</Text>
-        <Text className="text-2xl font-extrabold text-foreground">{dateLabel}</Text>
-        <Text className="text-sm text-muted mt-1">
-          Today's potential XP: <Text className="font-bold" style={{ color: colors.primary }}>{potential} XP</Text>
-        </Text>
+        <View className="flex-row items-center justify-between">
+          <Text className="text-[11px] font-bold tracking-[2px] text-muted uppercase" style={{ fontFamily: "BarlowCondensed-SemiBold" }}>
+            {segment === "Today" ? dateLabel.toUpperCase() : segment === "Upcoming" ? "On the horizon" : "Victories"}
+          </Text>
+          {segment === "Today" ? (
+            <Text className="text-sm font-bold" style={{ color: colors.primary, fontFamily: "SpaceGrotesk-Bold" }}>
+              Today's Quests
+            </Text>
+          ) : null}
+        </View>
+        {segment === "Today" ? (
+          <Text className="text-sm text-muted mt-1">
+            Today's potential XP: <Text className="font-bold" style={{ color: colors.primary }}>{potential} XP</Text>
+          </Text>
+        ) : null}
+      </View>
+
+      <View className="px-5 pb-2">
+        <SegmentTabs tabs={["Today", "Upcoming", "Completed"]} value={segment} onChange={(v) => setSegment(v as Segment)} />
       </View>
 
       <FlatList
-        data={[...available, ...completed]}
+        data={list}
         keyExtractor={(m) => m.id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 10 }}
-        renderItem={({ item: m }) => {
-          const done = m.status === "completed";
-          const stat = STAT_BY_KEY[m.stat];
-          return (
-            <View
-              className="rounded-2xl p-4 bg-surface"
-              style={{
-                borderWidth: 1,
-                borderColor: done ? colors.success + "55" : colors.border,
-                opacity: done ? 0.6 : 1,
-              }}
-            >
-              <View className="flex-row items-start justify-between">
-                <View className="flex-1 pr-3">
-                  <Text
-                    className="text-base font-bold text-foreground"
-                    style={done ? { textDecorationLine: "line-through" } : undefined}
-                  >
-                    {m.title}
-                  </Text>
-                  <View className="flex-row items-center gap-2 mt-1.5">
-                    <View className="flex-row items-center gap-1 px-2 py-0.5 rounded-full" style={{ backgroundColor: stat.color + "22" }}>
-                      <Text style={{ fontSize: 11 }}>{stat.emoji}</Text>
-                      <Text className="text-[11px] font-semibold" style={{ color: stat.color }}>{stat.label}</Text>
-                    </View>
-                    <Text className="text-[11px] text-muted">
-                      {m.durationMin ? `${m.durationMin} min` : "habit"}
-                    </Text>
-                  </View>
-                </View>
-                <View className="items-end gap-1">
-                  <Text className="text-sm font-extrabold" style={{ color: colors.primary }}>
-                    +{m.xp} XP
-                  </Text>
-                  {done ? (
-                    <View className="flex-row items-center gap-1 px-2 py-1 rounded-full" style={{ backgroundColor: colors.success + "22" }}>
-                      <IconSymbol name="checkmark" size={12} color={colors.success} />
-                      <Text className="text-[10px] font-bold" style={{ color: colors.success }}>DONE</Text>
-                    </View>
-                  ) : (
-                    <Pressable
-                      onPress={() => handleComplete(m.id)}
-                      style={({ pressed }) => ({
-                        backgroundColor: colors.primary,
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                        borderRadius: 12,
-                        transform: [{ scale: pressed ? 0.97 : 1 }],
-                        shadowColor: colors.primary,
-                        shadowOpacity: 0.3,
-                        shadowRadius: 6,
-                        elevation: 4,
-                      })}
-                    >
-                      <Text className="text-[11px] font-bold" style={{ color: "#061016" }}>COMPLETE</Text>
-                    </Pressable>
-                  )}
-                </View>
-              </View>
-            </View>
-          );
-        }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, gap: 12, paddingTop: 4 }}
+        renderItem={renderMission}
         ListEmptyComponent={
-          <Text className="text-center text-muted mt-10">No missions today. Ask the AI Director for a briefing.</Text>
+          <EmptyState
+            kicker={segment === "Today" ? "⚔️ NO QUESTS FOR TODAY" : segment === "Upcoming" ? "📜 NO UPCOMING QUESTS" : "🏆 NO VICTORIES YET"}
+            title={segment === "Today" ? "YOUR DAY IS UNWRITTEN" : segment === "Upcoming" ? "YOUR NEXT CHAPTER IS WAITING" : "COMPLETE A MISSION TO EARN YOUR FIRST VICTORY"}
+            subtitle={segment === "Today" ? "Plan your day — every mission is XP waiting to be claimed." : segment === "Upcoming" ? "Set goals and the Director will schedule them into quests." : "Nothing earned yet. Your first COMPLETE changes everything."}
+          />
         }
       />
 
-      {/* Add custom mission */}
+      {/* Add custom mission FAB */}
       <Pressable
         onPress={() => {
           lightHaptic();
@@ -172,13 +160,13 @@ export default function MissionsScreen() {
           transform: [{ scale: pressed ? 0.95 : 1 }],
         })}
       >
-          <IconSymbol name={showAdd ? "xmark" : "plus"} size={26} color="#061016" />
+        <IconSymbol name={showAdd ? "xmark" : "plus"} size={26} color="#061016" />
       </Pressable>
 
       {showAdd && (
         <View
           className="mx-5 mb-3 p-4 rounded-2xl gap-3"
-          style={{borderWidth: 1, borderColor: colors.primary }}
+          style={{ borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.surface }}
         >
           <Text className="text-base font-bold text-foreground">New Custom Mission</Text>
           <TextInput
@@ -262,7 +250,7 @@ export default function MissionsScreen() {
       )}
 
       {toast && (
-        <XpToast xp={toast.xp} leveledUp={toast.leveledUp} levelAfter={toast.levelAfter} visible />
+        <XpToast key={toastKey} xp={toast.xp} leveledUp={toast.leveledUp} levelAfter={toast.levelAfter} visible />
       )}
     </ScreenContainer>
   );

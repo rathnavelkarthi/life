@@ -7,27 +7,37 @@ import { useColors } from "@/hooks/use-colors";
 import { useGame } from "@/lib/game/store";
 import {
   canUnlockNode,
-  levelFromXp,
+  gatingStatLevelForNode,
   nodesForTree,
   perkMultipliers,
   SKILL_TREES,
+  statXpFor,
   type SkillNodeDef,
   type SkillTreeId,
+  type StatKey,
 } from "@/lib/game/types";
 import { ScreenContainer } from "@/components/screen-container";
 
 function perkDescription(def: SkillNodeDef): string {
   switch (def.kind) {
     case "xp-boost":
-      return `+${Math.round(def.value * 100)}% XP on Builder missions`;
+      return `+${Math.round(def.value * 100)}% XP on ${def.tree} missions`;
     case "gold-boost":
       return `+${def.value} gold per 25 XP earned`;
     case "sprint-bonus":
       return `+${Math.round(def.value * 100)}% XP on missions 60+ min`;
-    case "stat-boost":
-      return `+${def.value} to displayed Builder level`;
+    case "stat-boost": {
+      const t = SKILL_TREES.find((x) => x.id === def.tree);
+      return `+${def.value} to displayed ${t?.label ?? "stat"} level`;
+    }
     case "mission-xp":
       return `+${Math.round(def.value * 100)}% XP on ALL missions`;
+    case "event-bonus":
+      return `+${Math.round(def.value * 100)}% XP on real-life events`;
+    case "journal-bonus":
+      return `+${Math.round(def.value * 100)}% XP on journal entries`;
+    case "interest":
+      return `+${Math.round(def.value * 100)}% gold interest`;
   }
 }
 
@@ -36,8 +46,21 @@ export function SkillTrees({ root = true }: { root?: boolean }) {
   const game = useGame();
   const { state } = game;
   const unlocked = state.skills ?? {};
-  const { builderPct, sprintPct, bonusGoldPer25, statBoost } = perkMultipliers(unlocked);
-  const overallLevel = levelFromXp(state.xp);
+  const m = perkMultipliers(unlocked);
+  const { builderPct, sprintPct, bonusGoldPer25, statBoost } = m;
+  const overallLevel = game.level;
+
+  // Per-stat levels (deterministic model matching stats/character screens),
+  // including perk stat-boosts — used as the gate for each node.
+  const statOffsets: Record<string, number> = { builder: 40, wealth: 60, knowledge: 80, creativity: 100, social: 120, health: 140 };
+  const statLevels: Record<StatKey, number> = {
+    builder: Math.floor(statXpFor(state, "builder", statOffsets.builder) / 100) + 1 + (statBoost.builder ?? 0),
+    wealth: Math.floor(statXpFor(state, "wealth", statOffsets.wealth) / 100) + 1 + (statBoost.wealth ?? 0),
+    knowledge: Math.floor(statXpFor(state, "knowledge", statOffsets.knowledge) / 100) + 1 + (statBoost.knowledge ?? 0),
+    creativity: Math.floor(statXpFor(state, "creativity", statOffsets.creativity) / 100) + 1 + (statBoost.creativity ?? 0),
+    social: Math.floor(statXpFor(state, "social", statOffsets.social) / 100) + 1 + (statBoost.social ?? 0),
+    health: Math.floor(statXpFor(state, "health", statOffsets.health) / 100) + 1 + (statBoost.health ?? 0),
+  };
 
   const [toast, setToast] = useState<{ xp: number; leveledUp: boolean; levelAfter: number } | null>(null);
 
@@ -56,7 +79,9 @@ export function SkillTrees({ root = true }: { root?: boolean }) {
     builderPct > 0 && { label: "⚡ Builder XP", value: `+${Math.round(builderPct * 100)}%` },
     sprintPct > 0 && { label: "🔥 Sprint XP", value: `+${Math.round(sprintPct * 100)}% (60min+)` },
     bonusGoldPer25 > 0 && { label: "🪙 Gold Rate", value: `+${bonusGoldPer25}/25 XP` },
-    statBoost > 0 && { label: "📈 Builder Lv", value: `+${statBoost}` },
+    (statBoost.builder ?? 0) > 0 && { label: "📈 Builder Lv", value: `+${statBoost.builder}` },
+    (statBoost.wealth ?? 0) > 0 && { label: "💰 Wealth Lv", value: `+${statBoost.wealth}` },
+    (statBoost.knowledge ?? 0) > 0 && { label: "🧠 Knowledge Lv", value: `+${statBoost.knowledge}` },
   ].filter(Boolean) as { label: string; value: string }[];
 
   const content = (
@@ -76,12 +101,12 @@ export function SkillTrees({ root = true }: { root?: boolean }) {
                 Skill Trees
               </Text>
               <Text style={{ fontFamily: "BarlowCondensed-Regular", fontSize: 15, letterSpacing: 1.5, color: colors.muted, textTransform: "uppercase" }}>
-                Builder branch specialization
+                Stat branch specialization
               </Text>
             </View>
             <View style={{ alignItems: "flex-end" }}>
               <Text style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: 15, color: colors.gold }}>🪙 {state.gold} gold</Text>
-              <Text style={{ fontFamily: "SpaceGrotesk-Medium", fontSize: 12, color: colors.muted, marginTop: 2 }}>Builder Lv {overallLevel}</Text>
+              <Text style={{ fontFamily: "SpaceGrotesk-Medium", fontSize: 12, color: colors.muted, marginTop: 2 }}>Overall Lv {overallLevel}</Text>
             </View>
           </View>
 
@@ -119,7 +144,7 @@ export function SkillTrees({ root = true }: { root?: boolean }) {
                 <View style={{ gap: 12 }}>
                   {nodes.map((node, idx) => {
                     const isUnlocked = !!unlocked[node.id];
-                    const can = canUnlockNode(node, unlocked, overallLevel, state.gold);
+                    const can = canUnlockNode(node, unlocked, gatingStatLevelForNode(node, unlocked, statLevels), state.gold);
                     const prereqOpen = !isUnlocked && !can && node.requires.every((r) => unlocked[r]);
                     return (
                       <HudCard key={node.id} style={{ padding: 14 }}>
@@ -173,7 +198,7 @@ export function SkillTrees({ root = true }: { root?: boolean }) {
                                   color: can ? "#061016" : colors.muted,
                                 }}
                               >
-                                {can ? `🪙 ${node.goldCost}` : prereqOpen ? "Req Lv " + node.builderLevelReq : "🔒 " + node.requires[0]?.replace("fs-", "").replace("ai-", "").replace("sa-", "")}
+                                {can ? `🪙 ${node.goldCost}` : prereqOpen ? "Req Lv " + node.statLevelReq : "🔒 " + node.requires[0]?.replace(/^(fs|ai|sa|iv|en|sc|cr)-/, "")}
                               </Text>
                             </Pressable>
                           )}
@@ -181,7 +206,7 @@ export function SkillTrees({ root = true }: { root?: boolean }) {
                         {!can && !isUnlocked && (
                           <Text style={{ fontFamily: "SpaceGrotesk-Regular", fontSize: 11, color: colors.muted, marginTop: 8 }}>
                             {prereqOpen
-                              ? `Requires Builder Lv ${node.builderLevelReq} and 🪙 ${node.goldCost}`
+                              ? `Requires Lv ${node.statLevelReq} and 🪙 ${node.goldCost}`
                               : `Unlock the previous node first (${node.requires.length} prerequisite)`}
                           </Text>
                         )}

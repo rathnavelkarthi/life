@@ -13,9 +13,11 @@ import { evaluateAchievements, SEED_ACHIEVEMENTS } from "./achievements";
 import {
   canUnlockNode,
   evaluateDebuffs,
+  gatingStatLevelForNode,
   nodeDefById,
   perkMultipliers,
   SKILL_TREE_STORAGE_KEY,
+  statXpFor,
   type Reward,
   type SkillNodeDef,
   type SkillTreeState,
@@ -293,7 +295,16 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const def = nodeDefById(nodeId);
       if (!def) return false;
       const unlocked = s.skills ?? {};
-      if (!canUnlockNode(def, unlocked, levelFromXp(s.xp), s.gold)) return false;
+      const statOffsets: Record<string, number> = { builder: 40, wealth: 60, knowledge: 80, creativity: 100, social: 120, health: 140 };
+      const statLevels: Record<StatKey, number> = {
+        builder: Math.floor(statXpFor(s, "builder", statOffsets.builder) / 100) + 1,
+        wealth: Math.floor(statXpFor(s, "wealth", statOffsets.wealth) / 100) + 1,
+        knowledge: Math.floor(statXpFor(s, "knowledge", statOffsets.knowledge) / 100) + 1,
+        creativity: Math.floor(statXpFor(s, "creativity", statOffsets.creativity) / 100) + 1,
+        social: Math.floor(statXpFor(s, "social", statOffsets.social) / 100) + 1,
+        health: Math.floor(statXpFor(s, "health", statOffsets.health) / 100) + 1,
+      };
+      if (!canUnlockNode(def, unlocked, gatingStatLevelForNode(def, unlocked, statLevels), s.gold)) return false;
       persist({
         ...s,
         gold: s.gold - def.goldCost,

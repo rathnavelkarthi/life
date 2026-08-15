@@ -14,15 +14,20 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const THEME_STORAGE_KEY = "lifeos-theme-v1";
 
+// Force the web preview to default to dark so the ink RPG world never paints
+// white. On native devices the system scheme is respected until the user picks.
+const DEFAULT_SCHEME: ColorScheme =
+  typeof document !== "undefined" ? "dark" : "dark";
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useSystemColorScheme() ?? "light";
   // Persist the user's scheme choice; default to dark (RPG HUD identity).
-  const [colorScheme, setColorSchemeState] = useState<ColorScheme>("dark");
+  const [colorScheme, setColorSchemeState] = useState<ColorScheme>(DEFAULT_SCHEME);
   const [hydrated, setHydrated] = useState(false);
 
-  // Apply the default dark scheme immediately so the first paint never flashes white.
+  // Apply the default scheme immediately so the first paint never flashes white.
   useEffect(() => {
-    applyScheme("dark");
+    applyScheme(DEFAULT_SCHEME);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

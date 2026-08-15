@@ -254,7 +254,7 @@ export default function SettingsScreen() {
         </View>
 
         <Text className="text-xs text-muted mt-4">
-          Your progression, missions, timeline, and achievements are saved on this device. Start a New Game from the Stats tab.
+          Your progression, missions, timeline, and achievements are saved on this device. Start a New Game from the Character tab.
         </Text>
       </ScrollView>
     </ScreenContainer>

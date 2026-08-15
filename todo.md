@@ -54,7 +54,7 @@
 - [x] Typecheck + lint clean
 - [x] Unit tests extended (19 passing)
 - [x] Screenshot verification of all screens (dark theme)
-- [ ] Final checkpoint and delivery
+- [x] Final checkpoint and delivery
 
 ## V3 — UI redesign (reference-driven)
 
@@ -124,13 +124,13 @@
 - [x] Gold currency alongside XP (1 gold per 25 XP); Loot Store on home with real-world rewards + cosmetics, claim flow with affordability check
 - [x] AI Director DDA: RECOVERY/EASY-REENTRY/NORMAL difficulty modes from streak/stamina signals
 - [x] Ambient triggers: no commits by 16:00 → 45-min micro-quest; late-night → recovery mode; missed days → come-back quests; discipline praise
-- [ ] Skill trees (branching perks) — prototype
+- [x] Skill trees (branching perks) — prototype
 - [ ] Boss fights/party raids — structure prototype (shared boss health, party damage)
 
 ## V6/V7 QA
 - [x] Typecheck clean + 19 tests passing
 - [x] Screenshot verification: all 10 screens (home, missions, timeline, director, habits, feed, goals, stats, settings + PIN gate confirmed)
-- [ ] Checkpoint and delivery
+- [x] Checkpoint and delivery
 
 ## V8 — Skill Trees
 - [x] Skill tree data model: 3 Builder branches (Full-Stack Engineer, AI Engineer, Systems Architect), 4 nodes each, prerequisites, costs (Builder level / gold)
@@ -138,3 +138,38 @@
 - [x] Persist unlocks in game store; perks applied in XP/gold gain paths
 - [x] Skill Trees screen (HUD node list, lock states, unlock flow) reachable from Stats tab
 - [x] Typecheck + 19 tests + checkpoint
+
+## V9 — Skill Trees: Wealth & Knowledge branches
+- [x] Wealth trees: Investor / Entrepreneur branches with unique perks (wealth XP bonus, gold interest, money events bonus)
+- [x] Knowledge trees: Scholar / Creator branches with unique perks (knowledge XP bonus, journal/story bonuses)
+- [x] Perk engine generalized: per-stat XP multipliers wired into addEvent/addHabit/completeGoal paths
+- [x] Skill Trees screen: browse by stat gated on per-stat level (gatingStatLevelForNode in store + skill-trees)
+- [x] Typecheck + tests + checkpoint
+
+## V10 — Master redesign (per user mockup + design brief)
+
+### App shell
+- [x] New 5-tab bottom nav: Home / Missions / Life / Character / Goals (Life = timeline+feed; Character = profile+stats+skills+achievements); legacy tabs hidden via href:null
+- [x] Immersive top headers with brand wordmark; small uppercase section labels
+
+### Design system
+- [x] Glass-panel cards (GlassCard), neon borders, cinematic spacing, premium shadows (hud-v10.tsx)
+- [x] Reusable components: MissionCard, QuestCard, XPBarV10, StatBar, ScoreRing, SectionLabel, SegmentTabs, MiniTile
+- [x] Mission difficulty tiers: EASY/NORMAL/HARD/EPIC/LEGENDARY with XP ranges
+- [x] Game microcopy: COMPLETE MISSION, QUEST, CHARACTER STATS, SIGNALS, SYSTEM
+
+### Screens
+- [x] Home — Command Center: greeting, level pill, XP bar, Today's Score ring, mini stat tiles (Work/Health/Money/Learn), AI Director teaser
+- [x] Missions: segmented filters (Today/Upcoming/Completed), priority + stat tags, XP + duration chips
+- [x] Life: Timeline with month entries + All/Signals/Highlights segmented filters (merged timeline + feed)
+- [x] Character: avatar, name/level/class, count row, core stats bars with per-stat levels + skill trees entry
+- [x] Goals: quest cards, milestone progress, empty-state quick goals
+- [x] AI Director: briefing, recommended mission card, quick-prompt chips
+- [x] Settings/System microcopy update
+- [x] Premium empty states
+
+### QA
+- [x] Dark-first web theme fix (use-color-scheme.web.ts delegates to ThemeProvider)
+- [x] Score card tile layout fixed at 375px (ring 100, tiles 58%, labels one line)
+- [x] Typecheck + 19 tests + screenshot verification of all 5 redesigned tabs
+- [x] Checkpoint and delivery

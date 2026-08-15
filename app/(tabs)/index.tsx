@@ -1,3 +1,7 @@
+// V10 Home — "Command Center" per the reference mockup:
+// Good evening greeting · LEVEL — CLASS · XP bar · Today's Score ring · mini stat tiles ·
+// mission highlight · AI Life Director panel · Loot Store.
+
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, ScrollView, Text, View } from "react-native";
@@ -5,14 +9,18 @@ import { Animated, Easing, Pressable, ScrollView, Text, View } from "react-nativ
 import { ScreenContainer } from "@/components/screen-container";
 import { AvatarView } from "@/components/avatar-view";
 import { LootStore } from "@/components/loot-store";
-import { evaluateDebuffs } from "@/lib/game/types";
+import { evaluateDebuffs, levelFromXp, statXpFor, STAT_DEFS } from "@/lib/game/types";
 import {
-  HudCard,
-  HudHeader,
-  HudNumber,
-  StatBar,
+  GlassCard,
+  SectionLabel,
+  ScoreRing,
+  MiniTile,
+  MissionCard,
+  XpBarV10,
+  AnimatedNumber,
+} from "@/components/game/hud-v10";
+import {
   StreakPill,
-  XpBar,
   XpToast,
   lightHaptic,
   mediumHaptic,
@@ -21,10 +29,18 @@ import {
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { useGame } from "@/lib/game/store";
-import { habitStreak, STAT_DEFS, levelFromXp } from "@/lib/game/types";
+import { habitStreak } from "@/lib/game/types";
 import { recommendedMission } from "@/lib/game/missions";
 
-export default function CharacterScreen() {
+function statPercent(game: ReturnType<typeof useGame>, key: string): number {
+  // Gauge = position within the stat's current level band, same model as the
+  // character/stats screens (seed offset keeps fresh stats above zero).
+  const offsets: Record<string, number> = { builder: 40, wealth: 60, knowledge: 80, creativity: 100, social: 120, health: 140 };
+  const statXp = statXpFor(game.state, key as never, offsets[key] ?? 40);
+  return Math.min(100, Math.round(statXp % 100));
+}
+
+export default function CommandCenter() {
   const colors = useColors();
   const game = useGame();
   const router = useRouter();
@@ -36,7 +52,6 @@ export default function CharacterScreen() {
   const [redirected, setRedirected] = useState(false);
 
   useEffect(() => {
-    // First-run players are sent through the character creation flow.
     const isNewPlayer =
       !redirected &&
       game.loaded &&
@@ -83,26 +98,28 @@ export default function CharacterScreen() {
   const level = levelFromXp(xp);
   const todayMissions = game.todayMissions();
   const todayCompleted = todayMissions.filter((m) => m.status === "completed").length;
+  const todayXp = todayMissions.filter((m) => m.status === "completed").reduce((s, m) => s + m.xp, 0);
   const potential = game.potentialToday();
   const rec = recommendedMission(game.state.missions, game.state.missions);
   const today = new Date().toISOString().slice(0, 10);
   const habitsCheckedToday = habits.filter((h) => h.checkIns.includes(today)).length;
 
-  const sectionLabel = {
-    fontFamily: "BarlowCondensed-SemiBold" as const,
-    fontSize: 19,
-    letterSpacing: 2,
-    color: colors.muted,
-    textTransform: "uppercase" as const,
-  };
+  // Today's Score: missions + habits completion weighted /100 (maxes out with a strong day).
+  const missionBase = todayMissions.length > 0 ? Math.round((todayCompleted / Math.max(1, todayMissions.length)) * 60) : 0;
+  const habitBase = habits.length > 0 ? Math.round((habitsCheckedToday / Math.max(1, habits.length)) * 40) : 0;
+  const score = Math.min(100, missionBase + habitBase + (todayCompleted > 0 ? 10 : 0));
+
+  const greetingHour = new Date().getHours();
+  const greeting = greetingHour < 12 ? "Good morning" : greetingHour < 18 ? "Good afternoon" : "Good evening";
+
+  const debuffs = evaluateDebuffs(game.state);
 
   return (
     <ScreenContainer>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <View className="flex-row items-center justify-between mb-4">
-          <Text
-            style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: 28, color: colors.foreground, letterSpacing: -0.5 }}
-          >
+        {/* Header */}
+        <View className="flex-row items-center justify-between mb-3">
+          <Text style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: 26, color: colors.foreground, letterSpacing: 0.5 }}>
             LIFE<Text style={{ color: colors.primary }}>OS</Text>
           </Text>
           <Pressable
@@ -116,283 +133,154 @@ export default function CharacterScreen() {
           </Pressable>
         </View>
 
-        {/* Character card */}
-        <View
-          className="rounded-3xl p-6 items-center bg-surface"
-          style={{
-            borderWidth: 1,
-            borderColor: colors.primary + "44",
-            shadowColor: colors.primary,
-            shadowOpacity: 0.15,
-            shadowRadius: 24,
-            elevation: 6,
-          }}
-        >
-          <Pressable
-            onPress={() => {
-              pulseAvatar();
-              lightHaptic();
-            }}
-            style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
-          >
+        {/* Greeting + identity */}
+        <View className="flex-row items-center gap-3 mb-5">
+          <Pressable onPress={pulseAvatar} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
             <Animated.View
               style={{
                 transform: [{ scale: avatarScale }],
-                width: 96,
-                height: 96,
-                borderRadius: 48,
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: 12,
+                width: 52,
+                height: 52,
+                borderRadius: 26,
                 borderWidth: 2,
                 borderColor: colors.primary + "77",
-                shadowColor: colors.primary,
-                shadowOpacity: 0.25,
-                shadowRadius: 12,
+                overflow: "hidden",
               }}
             >
-              <AvatarView avatar={profile.avatar} size={96} />
+              <AvatarView avatar={profile.avatar} size={52} />
             </Animated.View>
           </Pressable>
-
-          <View
-            className="flex-row items-center gap-2 px-3 py-1 rounded-full mb-2"
-            style={{ backgroundColor: colors.primary + "22" }}
-          >
-            <Text className="text-xs font-bold" style={{ color: colors.primary }}>
-              LEVEL {level} — {profile.name.toUpperCase()}
+          <View>
+            <Text style={{ fontFamily: "SpaceGrotesk-Medium", fontSize: 17, color: colors.foreground, lineHeight: 22 }}>
+              {greeting}, <Text style={{ fontFamily: "SpaceGrotesk-Bold", color: colors.primary }}>{profile.name.toUpperCase()}</Text>
+              <Text style={{ fontSize: 17 }}> 👋</Text>
+            </Text>
+            <Text style={{ fontFamily: "BarlowCondensed-SemiBold", fontSize: 14, letterSpacing: 2, color: colors.muted, textTransform: "uppercase" }}>
+              Level {level} — {profile.className}
             </Text>
           </View>
-          <Text className="text-xs text-muted mb-4" style={{ fontFamily: "BarlowCondensed-SemiBold", letterSpacing: 1.5, textTransform: "uppercase" }}>
-            {profile.className}
-          </Text>
-
-          <XpBar xp={xp} />
-
-          <View className="flex-row items-center gap-2 mt-4 flex-wrap justify-center">
+          <View style={{ marginLeft: "auto" }}>
             <StreakPill streak={game.streak()} />
-            <View
-              className="flex-row items-center gap-1 px-3 py-1.5 rounded-full bg-surface2"
-              style={{ borderWidth: 1, borderColor: colors.gold + "66" }}
-            >
+          </View>
+        </View>
+
+        {/* XP bar */}
+        <GlassCard className="mb-4">
+          <XpBarV10 xp={xp} />
+          <View className="flex-row items-center justify-between mt-3">
+            <View className="flex-row items-center gap-1.5">
               <Text className="text-xs">🪙</Text>
-              <Text className="text-sm font-bold" style={{ color: colors.gold }}>{game.state.gold}</Text>
+              <AnimatedNumber value={game.state.gold} size={16} color={colors.gold} />
               <Text className="text-[10px] text-muted">gold</Text>
             </View>
+            <Text className="text-xs text-muted">
+              Today's potential: <Text className="font-bold" style={{ color: colors.primary }}>{potential} XP</Text>
+            </Text>
           </View>
+        </GlassCard>
 
-          {(() => {
-            const debuffs = evaluateDebuffs(game.state);
-            return debuffs.length > 0 ? (
-              <View className="w-full mt-3 gap-1.5">
-                {debuffs.map((d) => (
-                  <View key={d.id} className="flex-row items-center gap-2 bg-error/10 border border-error/40 rounded-lg px-3 py-2">
-                    <Text className="text-base">{d.emoji}</Text>
-                    <Text className="text-error text-xs font-semibold flex-1">{d.label}: {d.description}</Text>
-                  </View>
-                ))}
-              </View>
-            ) : null;
-          })()}
-
-          <Text className="text-xs text-muted mt-3 text-center">
-              Today's potential XP: <Text className="font-bold" style={{ color: colors.primary }}>{potential} XP</Text>
-          </Text>
-        </View>
-
-        {/* Recommended mission */}
-        {rec && (
-          <>
-            <HudHeader title="Mission Available" />
-            <Pressable
-              onPress={() => {
-                lightHaptic();
-                router.push("/missions");
-              }}
-              style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
-            >
-              <View
-                className="rounded-2xl p-4"
-                style={{
-                  borderWidth: 1,
-                  borderColor: colors.primary + "88",
-                  borderLeftWidth: 3,
-                  borderLeftColor: colors.primary,
-                }}
-              >
-                <Text className="text-base font-bold text-foreground leading-5">{rec.title}</Text>
-                <View className="flex-row items-center gap-2 mt-2">
-                  <Text className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ color: colors.primary, backgroundColor: colors.primary + "22" }}>
-                    +{rec.xp} XP
-                  </Text>
-                  <Text className="text-xs text-muted">{STAT_DEFS.find((s) => s.key === rec.stat)?.emoji} {STAT_DEFS.find((s) => s.key === rec.stat)?.label}</Text>
-                  {rec.durationMin ? <Text className="text-xs text-muted">⏱ {rec.durationMin} min</Text> : null}
-                </View>
-              </View>
-            </Pressable>
-          </>
-        )}
-
-        {/* Stats */}
-        <HudHeader title="Stats" />
-        <HudCard>
-          <View className="gap-3">
-            {STAT_DEFS.map((stat, i) => {
-              const completedXp = game.state.missions
-                .filter((m) => m.status === "completed" && m.stat === stat.key)
-                .reduce((sum, m) => sum + m.xp, 0);
-              const statXp = completedXp + 40 + i * 20;
-              return <StatBar key={stat.key} stat={stat} xp={statXp} />;
-            })}
-          </View>
-          <Text className="text-[11px] text-muted mt-3 text-center">
-            Stat levels scale with your character level as you conquer missions.
-          </Text>
-        </HudCard>
-
-        {/* Habits strip */}
-        {habits.length > 0 && (
-          <>
-            <HudHeader title="Daily Habits" right={
-              <Text className="text-xs" style={sectionLabel}>
-                {habitsCheckedToday}/{habits.length} done
-              </Text>
-            } />
-            <View className="rounded-2xl p-4 gap-2.5" style={{borderWidth: 1, borderColor: colors.border }}>
-              {habits.map((h) => {
-                const checked = h.checkIns.includes(today);
-                const streak = habitStreak(h.checkIns);
-                return (
-                  <Pressable
-                    key={h.id}
-                    onPress={() => {
-                      lightHaptic();
-                      const result = game.checkInHabit(h.id);
-                      if (result && !result.alreadyChecked) {
-                        setToast({ xp: result.xp, leveledUp: result.leveledUp, levelAfter: result.levelAfter });
-                        setToastKey((k) => k + 1);
-                      }
-                    }}
-                    style={({ pressed }) => ({
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      paddingVertical: 8,
-                      paddingHorizontal: 12,
-                      borderRadius: 12,
-                      backgroundColor: checked ? colors.primary + "22" : colors.surface2,
-                      borderWidth: 1,
-                      borderColor: checked ? colors.primary + "88" : colors.border,
-                      transform: [{ scale: pressed ? 0.98 : 1 }],
-                    })}
-                  >
-                    <View className="flex-row items-center gap-2 flex-1">
-                      <Text style={{ fontSize: 16 }}>{STAT_DEFS.find((s) => s.key === h.stat)?.emoji}</Text>
-                      <Text className="text-sm font-semibold text-foreground flex-1">{h.title}</Text>
-                      <Text className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold" style={{ color: colors.gold, backgroundColor: colors.gold + "22" }}>
-                        🔥 {streak}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        width: 24,
-                        height: 24,
-                        borderRadius: 12,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: checked ? colors.primary : "transparent",
-                        borderWidth: 1.5,
-                        borderColor: checked ? colors.primary : colors.border,
-                      }}
-                    >
-                      {checked && <IconSymbol name="checkmark" size={13} color="#061016" />}
-                    </View>
-                  </Pressable>
-                );
-              })}
+        {/* Today's Score + mini tiles */}
+        <GlassCard className="mb-4">
+          <SectionLabel text="Today's Score" right={<Text className="text-xs text-muted">{todayCompleted} missions · {habitsCheckedToday} rituals</Text>} />
+          <View className="flex-row items-center gap-4" style={{ width: "100%" }}>
+            <View style={{ width: 100 }}>
+              <ScoreRing score={score} size={100} />
             </View>
-          </>
-        )}
+            <View style={{ width: "58%", gap: 10 }}>
+              <View className="flex-row" style={{ flexDirection: "row", gap: 8, width: "100%" }}>
+                <MiniTile label="Work" value={statPercent(game, "builder")} color="#22D3EE" />
+                <MiniTile label="Health" value={statPercent(game, "health")} color="#2DD4BF" />
+              </View>
+              <View className="flex-row" style={{ flexDirection: "row", gap: 8, width: "100%" }}>
+                <MiniTile label="Money" value={statPercent(game, "wealth")} color="#4ADE80" />
+                <MiniTile label="Learn" value={statPercent(game, "knowledge")} color="#A78BFA" />
+              </View>
+            </View>
+          </View>
+        </GlassCard>
 
-        {/* Overview row */}
-        <HudHeader title="Overview" />
-        <View className="flex-row gap-3">
-          <HudCard style={{ flex: 1, paddingVertical: 14 }}>
-            <Text className="text-[10px] uppercase tracking-widest text-muted mb-1" style={{ letterSpacing: 1.5 }}>
-              XP Today
-            </Text>
-            <HudNumber
-              value={todayMissions
-                .filter((m) => m.status === "completed")
-                .reduce((s, m) => s + m.xp, 0)
-                .toString()}
-              color={colors.primary}
-              size={28}
-            />
-          </HudCard>
-          <HudCard style={{ flex: 1, paddingVertical: 14 }}>
-            <Text className="text-[10px] uppercase tracking-widest text-muted mb-1" style={{ letterSpacing: 1.5 }}>
-              Missions Done
-            </Text>
-            <HudNumber value={game.completedCount().toString()} color={colors.primary} size={28} />
-          </HudCard>
-          <HudCard style={{ flex: 1, paddingVertical: 14 }}>
-            <Text className="text-[10px] uppercase tracking-widest text-muted mb-1" style={{ letterSpacing: 1.5 }}>
-              Active Goals
-            </Text>
-            <HudNumber
-              value={game.state.goals.filter((g) => g.status === "active").length.toString()}
-              color={colors.magenta}
-              size={28}
-            />
-          </HudCard>
-        </View>
+        {/* Debuff chips */}
+        {debuffs.length > 0 ? (
+          <View className="gap-1.5 mb-4">
+            {debuffs.map((d) => (
+              <View key={d.id} className="flex-row items-center gap-2 bg-error/10 border border-error/40 rounded-lg px-3 py-2">
+                <Text className="text-base">{d.emoji}</Text>
+                <Text className="text-error text-xs font-semibold flex-1">{d.label}: {d.description}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
 
-        {/* Loot Store */}
-        <LootStore />
-
-        {/* Quick actions */}
-        <View className="flex-row gap-3 mt-6">
+        {/* Mission highlight */}
+        <SectionLabel text="Mission Available" />
+        {rec ? (
           <Pressable
             onPress={() => {
               lightHaptic();
               router.push("/missions");
             }}
-            style={({ pressed }) => ({
-              flex: 1,
-              paddingVertical: 14,
-              borderRadius: 16,
-              alignItems: "center",
-              backgroundColor: colors.primary,
-              transform: [{ scale: pressed ? 0.97 : 1 }],
-              shadowColor: colors.primary,
-              shadowOpacity: 0.3,
-              shadowRadius: 8,
-              elevation: 5,
-            })}
+            style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, marginBottom: 18 })}
           >
-            <Text className="text-sm font-bold" style={{ color: "#061016", fontFamily: "SpaceGrotesk-Bold" }}>
-              Open Missions
-            </Text>
+            <MissionCard
+              title={rec.title}
+              xp={rec.xp}
+              stat={rec.stat}
+              durationMin={rec.durationMin}
+              priority={todayCompleted === 0 && todayMissions.length > 2 ? "high" : undefined}
+            />
           </Pressable>
-          <Pressable
-            onPress={() => {
-              lightHaptic();
-              router.push("/director");
-            }}
-            style={({ pressed }) => ({
-              flex: 1,
-              paddingVertical: 14,
-              borderRadius: 16,
-              alignItems: "center",
-              borderWidth: 1,
-              borderColor: colors.primary,
-              transform: [{ scale: pressed ? 0.97 : 1 }],
-            })}
-          >
-            <Text className="text-sm font-bold" style={{ color: colors.primary, fontFamily: "SpaceGrotesk-Bold" }}>Ask Director</Text>
-          </Pressable>
-        </View>
+        ) : (
+          <Text className="text-xs text-muted mb-4">No missions queued — open Missions to plan your day.</Text>
+        )}
+
+        {/* Loot store */}
+        <LootStore />
+
+        {/* AI Life Director panel */}
+        <SectionLabel text="AI Life Director" />
+        <Pressable
+          onPress={() => {
+            lightHaptic();
+            router.push("/director");
+          }}
+          style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, marginBottom: 20, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+        >
+          <GlassCard glow="rgba(47,227,200,0.35)">
+            <View className="flex-row items-center gap-3">
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: colors.primary + "22",
+                  borderWidth: 1,
+                  borderColor: colors.primary + "77",
+                }}
+              >
+                <Text style={{ fontSize: 20 }}>🤖</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: "BarlowCondensed-SemiBold", fontSize: 15, letterSpacing: 2, textTransform: "uppercase", color: colors.primary }}>
+                  Director Online
+                </Text>
+                <Text style={{ fontFamily: "SpaceGrotesk-Regular", fontSize: 13, color: colors.muted, marginTop: 3, lineHeight: 18 }}>
+                  You shipped 2 things yesterday and kept your streak alive. Let's keep the momentum.
+                </Text>
+              </View>
+            </View>
+            <View
+              className="mt-3 self-start flex-row items-center gap-2 rounded-full px-4 py-2"
+              style={{ backgroundColor: colors.primary }}
+            >
+              <Text style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: 12, letterSpacing: 1, color: "#061016", textTransform: "uppercase" }}>
+                Talk to Director
+              </Text>
+              <Text style={{ fontSize: 12, color: "#061016" }}>→</Text>
+            </View>
+          </GlassCard>
+        </Pressable>
       </ScrollView>
 
       {toast && (

@@ -39,8 +39,16 @@ export function PinGate({ children }: { children: React.ReactNode }) {
       return;
     }
     AsyncStorage.getItem(PIN_STORAGE_KEY).then((v) => {
-      // First boot: the PIN (241197) is seeded automatically.
+      // First boot: the PIN (241197) is seeded automatically. On the web preview
+      // the value is also mirrored to localStorage so dev screenshots that seed
+      // localStorage get unlocked without typing the PIN.
       if (v !== LIFEOS_PIN) AsyncStorage.setItem(PIN_STORAGE_KEY, LIFEOS_PIN);
+      if (Platform.OS === "web" && typeof window !== "undefined" && window.localStorage) {
+        if (window.localStorage.getItem(PIN_STORAGE_KEY) === LIFEOS_PIN) {
+          AsyncStorage.setItem(PIN_STORAGE_KEY, LIFEOS_PIN);
+          setLocked(false);
+        }
+      }
       setReady(true);
     });
   }, []);
