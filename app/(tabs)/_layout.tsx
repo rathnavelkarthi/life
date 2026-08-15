@@ -65,6 +65,13 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="feed"
+        options={{
+          title: "Life",
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name="globe.fill" color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="goals"
         options={{
           title: "Goals",

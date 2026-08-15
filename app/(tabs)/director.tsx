@@ -35,6 +35,11 @@ export default function DirectorScreen() {
   const [input, setInput] = useState("");
   const flatListRef = useRef<FlatList>(null);
 
+  // Real-life integration signals (Digital Twin)
+  const ghQuery = trpc.integrations.github.useQuery(undefined, { retry: 1 });
+  const gmailQuery = trpc.integrations.gmail.useQuery(undefined, { retry: 1 });
+  const igQuery = trpc.integrations.instagram.useQuery(undefined, { retry: 1 });
+
   const messages = game.state.journal;
 
   const briefing = useMemo(() => {
@@ -54,6 +59,10 @@ export default function DirectorScreen() {
     const habitsChecked = habits.filter((h) => h.checkIns.includes(today2)).length;
     const activeGoals = game.state.goals.filter((g) => g.status === "active");
     const rec = recommendedMission(missions, missions);
+    const githubCommits = ghQuery.data?.kind === "ok" ? ghQuery.data.commits.length : 0;
+    const githubActiveRepos = ghQuery.data?.kind === "ok" ? ghQuery.data.repos.length : 0;
+    const unreadSignals = gmailQuery.data ? gmailQuery.data.messages.length : 0;
+    const igFollowers = igQuery.data?.followers ?? 0;
     return {
       name: profile.name,
       level,
@@ -64,8 +73,12 @@ export default function DirectorScreen() {
       habitsTotal: habits.length,
       activeGoalsCount: activeGoals.length,
       rec,
+      githubCommits,
+      githubActiveRepos,
+      unreadSignals,
+      igFollowers,
     };
-  }, [game.state]);
+  }, [game.state, ghQuery.data, gmailQuery.data, igQuery.data]);
 
   useEffect(() => {
     flatListRef.current?.scrollToEnd({ animated: true });
@@ -198,6 +211,28 @@ export default function DirectorScreen() {
             <Text className="text-sm text-muted mt-1">
               Habits checked in: <Text className="font-bold text-foreground">{briefing.habitsChecked}/{briefing.habitsTotal}</Text> · Active quests: <Text className="font-bold text-foreground">{briefing.activeGoalsCount}</Text>
             </Text>
+          </View>
+
+          {/* Real Life signals — Digital Twin */}
+          <View className="mt-3 pt-3" style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
+            <Text className="text-[10px] font-bold tracking-[2px] text-muted">REAL LIFE SIGNALS</Text>
+            <View className="flex-row mt-2" style={{ gap: 6 }}>
+              {[
+                { label: "COMMITS", value: briefing.githubCommits, color: colors.success },
+                { label: "REPOS", value: briefing.githubActiveRepos, color: colors.primary },
+                { label: "EMAILS", value: briefing.unreadSignals, color: colors.warning },
+                { label: "IG FANS", value: briefing.igFollowers, color: "#E8695B" },
+              ].map((s) => (
+                <View
+                  key={s.label}
+                  className="flex-1 items-center rounded-xl py-2"
+                  style={{ backgroundColor: colors.background + "99", borderWidth: 1, borderColor: colors.border }}
+                >
+                  <Text className="text-sm font-extrabold text-foreground">{s.value}</Text>
+                  <Text className="text-[9px] font-bold tracking-wider" style={{ color: s.color }}>{s.label}</Text>
+                </View>
+              ))}
+            </View>
           </View>
         </View>
 

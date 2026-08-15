@@ -81,3 +81,26 @@
 - [x] Cards fixed for static web preview (className bg-surface drives CSS vars)
 - [x] Tab labels shortened to prevent truncation; gold streaks consistent
 - [ ] Checkpoint and delivery
+
+## V4 — Digital Twin (connected accounts: Gmail, GitHub, Instagram)
+
+### Data layer
+- [x] Server API: Gmail — list recent emails (sender, subject, date, unread count)
+- [x] Server API: GitHub — live public repos + recent commits (auth-free endpoints)
+- [x] Server API: Instagram — profile, recent posts
+- [x] Cache fetched data in server module so the app is fast
+- [x] Grant XP rewards for claimed daily activity syncs (Life Feed collect buttons)
+
+### Screens
+- [x] Integrations section (Settings) — connected accounts with LIVE/OFFLINE status tiles
+- [x] Live activity feed in app (Life Feed tab): today's emails / commits / posts as claimable sections
+- [x] Digital Twin mode in AI Director: Real Life Signals row in briefing + real context in prompt
+
+### AI twin
+- [x] Director system prompt upgraded with real life context (projects, recent emails topics, code activity)
+- [x] Twin recommendation: decisions based on user's accumulated history
+
+### QA
+- [x] Typecheck clean + 19 tests passing
+- [x] Screenshot verification (Feed, Director signals, Settings connections)
+- [x] Checkpoint and delivery

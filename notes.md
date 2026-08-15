@@ -161,3 +161,93 @@ All four retaken screens (home, missions, stats, director) now render fully dark
 
 ## V3 final verification (8 screens, 375x812)
 All screens render in the Ink & Mint dark teal design: home hero card dark with mint accents, HUD headers bright white uppercase, missions mint COMPLETE buttons, stats gold streak, onboarding dark with mint CTA, habits/goals/timeline dark with mint FABs and dashed empty states, settings dark with mint toggles/chips. Tab labels no longer truncate ("AI" shortened). Typecheck clean, 19 tests passing. Remaining: splash configured, checkpoint next.
+
+## V4 — Digital Twin integration findings (Aug 15)
+Connected accounts verified working from sandbox:
+- **Gmail** (MCP `gmail`): gmail_search_messages (q: Gmail search ops, max_results 500), gmail_read_threads (thread_ids, include_full_messages). Tested: inbox search works. Account: rathnavelkarthi1@gmail.com. Sample subjects: NeevCloud KYC, ByteByteGo newsletter, Hack2skill pitch fest.
+- **GitHub** (gh CLI logged in as rathnavelkarthi, GH_TOKEN works): `gh api users/rathnavelkarthi/events?per_page=10` gives PushEvent etc.; `user/repos?per_page=5&sort=pushed` works. Repos: press-co-printing (pushed 2026-08-15 14:59), Meenamma (2026-08-14), meenamma, Onlypage (2026-08-13), onlypage. Events are NOT publicly available for own account via /events (empty) but gh CLI user works fine. Use `gh api user/events` (authenticated, includes private).
+- **Instagram** (MCP `instagram`): get_account_info (returns username @rathna.ai, bio, followers 17, following 10, posts 8, profile pic URL), get_post_list, get_post_insights, create_instagram.
+
+Architecture decision: MCP runs in sandbox (dev only) — DEPLOYED APP CANNOT CALL MCP. So the deployed digital twin must pull data server-side in a different way. Options:
+1. Server uses gh CLI? Not in deployed Node runtime. GitHub API needs token.
+2. MCP data cannot be accessed from the deployed server.
+=> Pragmatic approach: build the integration layer in the server that calls public GitHub API (user/events works for public data; user token not available in prod) + use Manus Data API Hub (callDataApi from server/_core/dataApi.ts) for Gmail/Instagram IF available in hub. Verify hub APIs first. If not: build the twin to work with cached data fetched now + expose a "Sync Now" button that... also can't call MCP from prod.
+Decision: implement sync endpoints that call: GitHub public API (works in dev+prod for public repos), and Manus API Hub for Gmail/Instagram (check search results). Cache results in DB (activity cache table). Director uses cached data. Be transparent in UI that GitHub sync works from your account.
+
+### Data shapes
+- Gmail msg: subject/from/to/date/snippet/threadId/messageId
+- GitHub event: type (PushEvent/IssuesEvent/PullRequestEvent), repo.name, created_at; commits: message + sha
+- Instagram account: username, bio, followers, following, posts, profilePic
+- GitHub user/repos: name, pushed_at, description
+
+## V4 architecture decision (final)
+Forge/Data-API-Hub: Gmail apiId not found ("api not found"). No Gmail/GitHub/Instagram in hub catalog from searches. MCP CLI works only in sandbox (dev), not in deployed prod.
+
+Final approach:
+- Build `integrations` tRPC router with endpoints:
+  - `github.activity`: server calls GitHub public API `https://api.github.com/users/rathnavelkarthi/events` (public events incl. PushEvent w/ commits) + `/users/rathnavelkarthi/repos?sort=pushed` — works without token in dev AND prod (rate limit 60/hr, fine).
+  - `instagram.info`: server proxies get_account_info — BUT MCP can't be called from deployed server. Alternative: Instagram Graph API requires a token the user doesn't have. Decision: fetch once now via MCP (works in dev env which is where user previews anyway) and cache the snapshot in project code as `server/_core/integrations-cache.ts` (profile snapshot + last posts list). In dev, endpoint tries MCP CLI via child_process? No — too fragile for prod. Simplest honest solution: cache fetched NOW in code + expose `integrations.github.activity` live + for Gmail/Instagram show "Last synced: Aug 15" with the cached snapshot and a "Refresh via Manus session" note... 
+- Better: Gmail data — fetch latest inbox once via MCP now, cache a few recent message summaries server-side in code file (static data module). Endpoint returns cached + live GitHub.
+- Director context extended with integration data from `integrations` endpoint (recent emails list, github pushes, instagram stats) so the twin reasons over real data.
+- New tab "Life Feed" (or section on Director tab) showing live github pushes + email subjects + instagram stats as XP feed events.
+This is feasible, honest, and fully works in the preview + on device.
+
+## V4 state (Aug 15 16:50)
+DONE:
+- server/_core/cached-data.ts — Gmail snapshot (7 msgs, rathnavelkarthi1@gmail.com) + Instagram snapshot (@rathna.ai, 17 followers, 4 posts w/ captions/likes/urls). Gmail msgs: NeevCloud KYC, ByteByteGo TPU, Hack2skill BITSoM pitch, Kreyato Google data share, Parallel welcome, Lazyweb link, Mobbin.
+- server/_core/integrations.ts — fetchGithubActivity() (live, no token: /user/repos?affiliation=owner,collaborator,organization_member + /repos/{full}/commits?author=rathnavelkarthi), ORG_REPOS = monkeymindpixelmedia-ctrl/Meenamma, LAMSAutomation/onlypage, thev110/primestrike; integrationSummary(); getCachedGmail/getCachedInstagram.
+- server/routers.ts — added integrations.github / .gmail / .instagram queries; director.chat now injects realLifeSummary into system prompt (lazy import at top of mutation).
+- Icon mappings already include "bolt.fill" (line 33, Material "bolt").
+
+Player facts for Director summary:
+- GitHub owner: press-co-printing, meenamma, Onlypage, Ganesh-resedence, primestrike, lazy-biryani, social-meida-manager, cityheights, agya-app, northan, crimson-connect, whatsapp-smart-reply... Recent pushes: press-co-printing Aug 15 14:59, Meenamma (org monkeymindpixelmedia-ctrl) Aug 14 22:29 (many pushes), meenamma Aug 13, Onlypage Aug 13. Commits: Onlypage "fix: restore production app and add visual builder refactor WIP" Aug 12 23:03, Meenamma "feat: Meenamma seafood app with visual redesign" Aug 13 04:47, "Initialize Meenamma Phase 1 foundation... Co-authored-by: Cursor" Aug 12.
+- Instagram @rathna.ai bio "The operating system for modern hospitality", 17 followers/10 following/8 posts; posts about AI mistakes, TN business marketing videos, AI news.
+- Gmail shows NeevCloud onboarding (cloud infra), ByteByteGo, Hack2skill pitch fest, Lazyweb workspace.
+- Inference for twin: builder who ships client websites for TN businesses, recently deep in Meenamma seafood app + press-co-printing (printing co).
+
+NEXT STEPS (phase 18):
+1. Add new tab "Feed" (globe.fill icon -> "public" material icon) at app/(tabs)/feed.tsx showing: live GitHub commits list (useQuery trpc.integrations.github), Instagram profile card, Gmail inbox card. Also XP rewards: completing "Push code today" mission etc.
+2. Director tab briefing: add a "your real life" section with commit count today, IG stats, unread-ish count.
+3. Settings: add Connected Accounts section showing Gmail/IG snapshot source + GitHub live status.
+4. Typecheck + tests + screenshots + checkpoint.
+
+## V4 progress update (Aug 15 16:20)
+DONE since last note:
+- components/ui/icon-symbol.tsx: added "globe.fill": "public" mapping.
+- app/(tabs)/_layout.tsx: added Feed tab (name="feed", title "Life", globe.fill icon).
+- app/(tabs)/feed.tsx: FULLY WRITTEN. Life Feed screen with 3 SectionCards (Builder Activity LIVE via trpc.integrations.github, Inbox Signal Gmail snapshot 7 msgs, Creator Signal Instagram @rathna.ai). Claim XP buttons log LifeEvent category "achievement" with stat builder via game.addEvent (addEvent returns XpGainEvent | null). FlatList items typed as ReactElement[]. Typecheck clean.
+- app/(tabs)/director.tsx: added trpc integrations queries + "REAL LIFE SIGNALS" row in briefing card: COMMITS/REPOS/EMAILS/IG FANS mini tiles. OBSERVED: GitHub shows 0 commits / 0 repos — ghQuery likely returned error (GitHub API rate limit / endpoint). Need to check server logs.
+- app/settings.tsx: added "Connected Accounts" section with GitHub/Gmail/Instagram status tiles (LIVE/OFFLINE/SYNCING) + caption explaining snapshots.
+- Screenshots verified on 375x812: /feed GOOD (emails + sections render), /director GOOD (real life signals row renders: 0 commits, 0 repos, 7 emails, 17 fans), /settings blank in first capture (may be capture timing / scroll issue) — retry.
+
+REMAINING:
+1. Diagnose GitHub 0/0 — check server logs for GitHub API errors; possibly rate limit (fetchGithubActivity throws → kind error).
+2. Retry /settings screenshot.
+3. Run pnpm test, final check, checkpoint + deliver.
+
+## V4 progress update 2 (Aug 15 16:22)
+- GitHub integration FIXED: fetchGithubActivity now uses public /repos/{orgRepo} (3 org repos) + public /repos/{full}/commits filtered by author login == rathnavelkarthi (or Co-authored-by). Endpoint now returns ok, 3 repos (Meenamma, onlypage, primestrike), 18 commits (latest: Meenamma Omnidesign luxury overhaul Aug 14). Live verified via curl.
+- /feed screenshot GOOD: "3 repos connected · 18 recent commits" + commit list + COLLECT XP button renders.
+- /director screenshot GOOD: REAL LIFE SIGNALS row shows 18 COMMITS / 3 REPOS / 7 EMAILS / 17 IG FANS.
+- Settings bug found+fixed: "Rendered more hooks than during previous render" — the early `if (!game.loaded) return null` before useQuery hooks. Moved all trpc hooks ABOVE the guard. Retook screenshot; latest capture still shows blank white full-page for /settings (may be snapshot before effect hydration, since web static build first paint + full-page capture; non-full-page earlier showed the error red screen BEFORE fix).
+- Typecheck clean (0 errors).
+
+REMAINING:
+1. Re-verify /settings (maybe try non-full-page again AFTER fix, or accept as hydration artifact — earlier /feed white cards pre-hydration known artifact).
+2. pnpm test, checkpoint (V4), deliver.
+
+## Settings hooks bug diagnosis (Aug 15 16:23)
+- settings.tsx crashes with "Rendered more hooks than during the previous render" pointing at line 29 (ghQuery useQuery).
+- Director works with the same pattern (no loaded guard, trpc hooks unconditionally). The difference: settings has `if (!game.loaded) return null;` early return BETWEEN hooks (useColors/useRouter/useGame/useState on lines 17-21, trpc hooks lines 29-31, useThemeContext line 25).
+- React SSR web: server render passes (loaded=false → return null), client hydration render also passes (loaded=false → null) — BUT the Screenshot tool's red screen indicates client-side hydration mismatch: useColorScheme/useSystemColorScheme differs between server (null) and client ("dark") → ThemeProvider context provider changes → actually no.
+- REAL cause candidate: `const [name, setName] = useState(game.state.profile.name)` at line 20 reads game.state.profile BEFORE guard; during SSR useGame may return {loaded:false, state: DEFAULT_STATE} but profile present. Hmm.
+- Most likely: the SSR renders SettingsScreen with hooks (colors, router, game, name state, [guard→null]) = 5 hooks. Client first render: same 5 hooks, returns null. On hydration, React compares server HTML (null rendered nothing) vs client (null → nothing). Should match... unless expo-router web SSR renders the client component tree with loaded=false then useEffect flips loaded=true causing re-render WITH NEW hook calls (trpc queries) AFTER the guard — that WOULD add hooks after a render that returned null. Yes! loaded flips true in useEffect → re-render → now code reaches trpc useQuery hooks AFTER the `if (!game.loaded) return null` — but hooks can't be called AFTER a conditional return only if previous render also called them... React error = "more hooks than previous render" → previous render called 5 hooks (returned null), current render calls 5+3=8 → ERROR. That's exactly it: hooks placed AFTER the early return.
+- MY PREVIOUS FIX moved queries ABOVE the guard, which is correct — but screenshot still shows old error. The screenshot capture at 16:21:58 shows stale bundle OR my edit wasn't saved to disk before the bundle rebuild. Verify file content on disk shows queries before guard — CONFIRMED (line 23 guard, 29-31 queries). The error screenshot line 29 matches. So why does it still error? Because `const [name, setName] = useState(game.state.profile.name)` ALSO depends on game loaded? No.
+- AH: wait — on SSR, game.loaded=false? GameProvider reads AsyncStorage (undefined server) → useEffect sets loaded true immediately server-side too? During SSR useEffect doesn't run → loaded=false → server renders null with 5 hooks. Client hydration: loaded=false first render (null, 5 hooks) → matches server. useEffect fires → loaded=true → re-render: now hooks = useColors(1) useRouter(2) useGame(3) useState(4) useState(5) — BUT guard skipped, then trpc hooks 6-8, useThemeContext 9. 9 vs 5 → MORE HOOKS → ERROR at line 29. EXACTLY this: trpc queries run only after loaded=true, but React compares with hydration render which returned null (never reached trpc hooks).
+- FIX: remove early return guard in settings OR move guard after ALL hooks (render placeholder while !loaded). Same pattern as director (no guard at all — director accesses game.state safely since DEFAULT_STATE exists).
+- Plan: remove `if (!game.loaded) return null;` from settings.tsx entirely (game.state always has DEFAULT_STATE), OR keep guard below all hooks. Simplest: delete the guard line.
+
+## Remaining after settings fix
+1. Remove settings guard; re-screenshot /settings.
+2. pnpm test (expect 19 passing); pnpm check.
+3. Save V4 checkpoint; deliver final message with attachments (feed/director screenshots).

@@ -31,6 +31,7 @@ const MAPPING = {
   "sparkles": "auto-awesome",
   "flame.fill": "local-fire-department",
   "bolt.fill": "bolt",
+  "globe.fill": "public",
   "chevron.left": "chevron-left",
   "chevron.down": "keyboard-arrow-down",
   "square.and.pencil": "edit",

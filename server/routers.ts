@@ -5,6 +5,11 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { invokeLLM } from "./_core/llm";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
+import {
+  fetchGithubActivity,
+  getCachedGmail,
+  getCachedInstagram,
+} from "./_core/integrations";
 
 const chatMessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
@@ -76,7 +81,10 @@ export const appRouter = router({
         }),
       )
       .mutation(async ({ input }) => {
+        // Pull real integration data lazily (GitHub live, Gmail/IG cached snapshot)
+        const mod = await import("./_core/integrations");
         const ctx = input.context;
+        const realLifeSummary = mod.integrationSummary();
         const missionLines = ctx.recentMissions
           .slice(-15)
           .map((m) => `- ${m.title} (${m.stat}, ${m.xp} XP, ${m.date}, ${m.status})`)
@@ -118,13 +126,17 @@ ${habitLines || "(none yet)"}
 Active goals (big quests):
 ${goalLines || "(none yet)"}
 
+THE PLAYER'S REAL CONNECTED LIFE (fetched from their actual accounts):
+${realLifeSummary}
+
 Rules for your replies:
 1. Talk like a game master / life coach hybrid. Motivational, direct, occasionally dramatic ("MISSION AVAILABLE" style energy) but grounded in their real data.
 2. ALWAYS reference their actual stats, streak, missions, and events when giving advice. Use the numbers.
 3. When they ask "what should I focus on?" or "what would you do if you were me?", give a concrete recommendation tied to their biggest unfinished goal or weakest stat.
 4. Suggest concrete mission-style actions with estimated XP rewards when relevant.
 5. Keep replies short and punchy (2-5 sentences unless asked for more depth). No generic self-help platitudes.
-6. Encourage streaks and consistency; treat failures as "setback quests" to recover from.`;
+6. Encourage streaks and consistency; treat failures as "setback quests" to recover from.
+7. Use their real connected data when answering "if you were me, what would you do?" — reference their repos, commits, inbox, and Instagram posts as evidence of their patterns.`;
 
         try {
           const result = await invokeLLM({
@@ -152,6 +164,21 @@ Rules for your replies:
           };
         }
       }),
+  }),
+
+  integrations: router({
+    /** Live GitHub activity (repos + commits) for the player's account. */
+    github: publicProcedure.query(() => fetchGithubActivity()),
+    /** Cached Gmail inbox snapshot from the connected account. */
+    gmail: publicProcedure.query(() => ({
+      ...getCachedGmail(),
+      kind: "gmail" as const,
+    })),
+    /** Cached Instagram profile snapshot from the connected account. */
+    instagram: publicProcedure.query(() => ({
+      ...getCachedInstagram(),
+      kind: "instagram" as const,
+    })),
   }),
 });
 

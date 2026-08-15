@@ -7,6 +7,7 @@ import { HudHeader, lightHaptic, mediumHaptic } from "@/components/game/ui";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { useGame } from "@/lib/game/store";
+import { trpc } from "@/lib/trpc";
 import { useThemeContext } from "@/lib/theme-provider";
 
 const AVATARS = ["🧑‍💻", "🦸", "🥷", "🧙", "🧝", "👩‍🚀", "🤴", "👸", "🦊", "🐉", "🧑‍🎤", "🧑‍🔬"];
@@ -19,10 +20,45 @@ export default function SettingsScreen() {
   const [name, setName] = useState(game.state.profile.name);
   const [nameApplied, setNameApplied] = useState(true);
 
-  if (!game.loaded) return null;
+  // NOTE: no early `!game.loaded` return here — adding hooks after a
+  // conditional return breaks React's hook-order rules on web SSR/hydration
+  // (see director.tsx for the same pattern). DEFAULT_STATE always exists.
+  const theme = useThemeContext();
+
+  // Digital Twin connection statuses (must run before the loaded guard to keep
+  // hook order stable across renders).
+  const ghQuery = trpc.integrations.github.useQuery(undefined, { retry: 0 });
+  const gmailQuery = trpc.integrations.gmail.useQuery(undefined, { retry: 0 });
+  const igQuery = trpc.integrations.instagram.useQuery(undefined, { retry: 0 });
 
   const { profile } = game.state;
-  const theme = useThemeContext();
+
+  const connections = [
+    {
+      name: "GitHub",
+      icon: "bolt.fill" as const,
+      color: colors.success,
+      detail: ghQuery.data?.kind === "ok" ? `${ghQuery.data.repos.length} repos · live` : "Unavailable",
+      status: ghQuery.data?.kind === "ok" ? "connected" : ghQuery.isError ? "error" : "loading",
+      meta: ghQuery.data?.kind === "ok" ? `rathnavelkarthi` : undefined,
+    },
+    {
+      name: "Gmail",
+      icon: "envelope.fill" as const,
+      color: colors.warning,
+      detail: gmailQuery.data ? `${gmailQuery.data.messages.length} messages · snapshot` : "Unavailable",
+      status: gmailQuery.data ? "connected" : gmailQuery.isError ? "error" : "loading",
+      meta: gmailQuery.data?.accountEmail,
+    },
+    {
+      name: "Instagram",
+      icon: "camera.fill" as const,
+      color: "#E8695B",
+      detail: igQuery.data ? `${igQuery.data.postCount} posts · ${igQuery.data.followers} followers · snapshot` : "Unavailable",
+      status: igQuery.data ? "connected" : igQuery.isError ? "error" : "loading",
+      meta: igQuery.data?.username,
+    },
+  ] as const;
 
   return (
     <ScreenContainer edges={["top", "left", "right", "bottom"]}>
@@ -177,6 +213,42 @@ export default function SettingsScreen() {
               </Pressable>
             );
           })}
+        </View>
+
+        {/* Connected Accounts — Digital Twin */}
+        <HudHeader title="Connected Accounts" />
+        <View className="gap-2 mb-5">
+          {connections.map((c) => (
+            <View
+              key={c.name}
+              className="flex-row items-center gap-3 rounded-2xl p-4 bg-surface"
+              style={{ borderWidth: 1, borderColor: colors.border }}
+            >
+              <View
+                className="w-10 h-10 rounded-full items-center justify-center"
+                style={{ backgroundColor: c.color + "22", borderWidth: 1, borderColor: c.color + "55" }}
+              >
+                <IconSymbol name={c.icon} size={18} color={c.color} />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-bold text-foreground">{c.name}</Text>
+                <Text className="text-[11px] text-muted" numberOfLines={1}>{c.meta ?? c.detail}</Text>
+              </View>
+              {c.status === "connected" ? (
+                <View className="flex-row items-center gap-1 px-2 py-1 rounded-full" style={{ backgroundColor: colors.success + "22" }}>
+                  <IconSymbol name="checkmark" size={12} color={colors.success} />
+                  <Text className="text-[10px] font-bold" style={{ color: colors.success }}>LIVE</Text>
+                </View>
+              ) : c.status === "error" ? (
+                <Text className="text-[10px] font-bold" style={{ color: colors.error }}>OFFLINE</Text>
+              ) : (
+                <Text className="text-[10px] font-bold text-muted">SYNCING…</Text>
+              )}
+            </View>
+          ))}
+          <Text className="text-[11px] text-muted leading-4">
+            GitHub is pulled live. Gmail & Instagram are snapshots from your connected accounts (rathnavelkarthi1@gmail.com, @rathna.ai) — the Director reads them as part of your Digital Twin.
+          </Text>
         </View>
 
         <Text className="text-xs text-muted mt-4">
