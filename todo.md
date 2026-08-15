@@ -131,3 +131,10 @@
 - [x] Typecheck clean + 19 tests passing
 - [x] Screenshot verification: all 10 screens (home, missions, timeline, director, habits, feed, goals, stats, settings + PIN gate confirmed)
 - [ ] Checkpoint and delivery
+
+## V8 — Skill Trees
+- [x] Skill tree data model: 3 Builder branches (Full-Stack Engineer, AI Engineer, Systems Architect), 4 nodes each, prerequisites, costs (Builder level / gold)
+- [x] Perk effects engine: +XP multiplier, +gold multiplier, Builder stat boost, deep-work sprint bonus
+- [x] Persist unlocks in game store; perks applied in XP/gold gain paths
+- [x] Skill Trees screen (HUD node list, lock states, unlock flow) reachable from Stats tab
+- [x] Typecheck + 19 tests + checkpoint

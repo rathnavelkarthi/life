@@ -328,3 +328,21 @@ Timer: runs only on native (web skipped) — cannot demo on web preview; keep as
 Splash: components/app-splash.tsx wired in app/_layout.tsx content; web skips (static splash image only). Native plays animation.
 Screenshots delivered at /home/ubuntu/lifeos-screens/{01..10}-*.png
 Next: fix guard, typecheck, checkpoint, tell user both work on native device (Expo Go scan) not web preview.
+
+## V8 Skill Trees implementation state (~17:15)
+Engine DONE in lib/game/types.ts: SkillTreeId (fullstack/ai-engineer/systems-architect), 4 nodes each (linear prereqs), kinds: xp-boost/builderPct, gold-boost/5 per 25XP, sprint-bonus(60+min), stat-boost, mission-xp. Helpers: nodeDefById, nodesForTree, canUnlockNode(node, unlocked, builderLevel, gold), perkMultipliers, applyPerkXp, applyPerkGold.
+Store wiring IN PROGRESS:
+- [x] import perks/types, GameState.skills: parsed.skills ?? {} in merge
+- [x] addEvent gold path uses bonusGoldPer25
+- [ ] Add `skills: Record<string,{unlockedAt}>` to GameState type in types.ts
+- [ ] completeMission: gold path currently gold: s.gold + perkMultipliers(s.skills??{}).bonusGoldPer25 — REMOVE the stray `perkedXp` const edit (unused). Keep debuffedXp as-is (mission XP not perk-multiplied? Should apply perkMultipliers.missionPct/builderPct/sprintPct to debuffedXp!) — FIX: const perkedXp = Math.round(debuffedXp*(1+missionPct+(stat==='builder'?builderPct:0)+(durationMin>=60?sprintPct:0))) and use that for xp + gold.
+- [ ] completeGoal same perk treatment (builder stat path + 60 min doesn't apply; goals have no duration — use missionPct + (stat===builder?builderPct:0))
+- [ ] checkInHabitAction: habit.xp already handled by checkInHabit; apply perk gold + xp boost here too? Habits have stat; apply applyPerkXp-ish logic with {stat}.
+- [ ] Add unlockSkillNode callback + unlockedSkills accessor to interface/value/deps (interface lines ~102-103 done)
+- [ ] persist skills to SKILL_TREE_STORAGE_KEY ("lifeos_skills.v1") or keep in GameState — keep in GameState.skills (simpler, same storage).
+- [ ] GameState.skills default {} in DEFAULT_STATE.
+Screen TODO: components/skill-trees.tsx (HUD-style, 3 columns/branches, node cards w/ lock states, unlock w/ haptics + toast), use XpToast pattern from components/game/ui.tsx, MintButton. Wire: add entry from stats.tsx (stat recap card area, lines 130-163) OR new tab entry. Simplest: entry chip on stats screen + maybe home HUD. 
+Stats.tsx has sections: overview cards 55-69, chart 71-96, achievements 98-128, stat recap 130-163, reset 165-193.
+Tests: add to tests/game-engine.test.ts (canUnlockNode, perkMultipliers) — existing suite is pure types.ts tests; makeState/makeMission helpers at top.
+Builder level = levelFromXp(xp) (overall level, used as Builder level req). Gold costs: 2/4/6/10 per tree.
+Last checkpoint: 46142a5d. Deployed: lifeosapp-8epkcdmj.manus.space

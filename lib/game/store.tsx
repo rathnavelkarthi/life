@@ -10,7 +10,17 @@ import React, {
 } from "react";
 
 import { evaluateAchievements, SEED_ACHIEVEMENTS } from "./achievements";
-import { evaluateDebuffs, xpMultiplier, type Reward } from "./types";
+import {
+  canUnlockNode,
+  evaluateDebuffs,
+  nodeDefById,
+  perkMultipliers,
+  SKILL_TREE_STORAGE_KEY,
+  type Reward,
+  type SkillNodeDef,
+  type SkillTreeState,
+  xpMultiplier,
+} from "./types";
 import {
   applyXp as applyXpFn,
   checkInHabit,
@@ -46,6 +56,7 @@ export const DEFAULT_STATE: GameState = {
   habits: [],
   goals: [],
   rewards: [],
+  skills: {},
   lastActive: {
     builder: Date.now(),
     wealth: Date.now(),
@@ -89,6 +100,8 @@ interface GameContextValue {
   completeGoal: (id: string) => XpGainEvent | null;
   deleteGoal: (id: string) => void;
   clearAll: () => void;
+  unlockSkillNode: (nodeId: string) => boolean;
+  unlockedSkills: () => SkillTreeState;
   level: number;
 }
 
@@ -124,6 +137,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
             gold: typeof parsed.gold === "number" ? parsed.gold : 0,
             rewards: parsed.rewards ?? [],
             lastActive: { ...DEFAULT_STATE.lastActive, ...parsed.lastActive },
+            skills: parsed.skills ?? {},
           };
           const date = todayString();
           // ensure missions exist for today
@@ -168,14 +182,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         ...s,
         missions: s.missions.map((m) => (m.id === id ? { ...m, status: "completed" as const } : m)),
         lastActive: { ...s.lastActive, [mission.stat]: Date.now() },
-        gold: s.gold + Math.floor(debuffedXp / 25),
+        gold: s.gold,
       };
-      const xpResult = applyXpFn(next.xp, debuffedXp);
+      const mult = perkMultipliers(s.skills ?? {});
+      const perkedXp = Math.round(debuffedXp * (1 + mult.missionPct + (mission.stat === "builder" ? mult.builderPct : 0) + (mission.durationMin !== undefined && mission.durationMin >= 60 ? mult.sprintPct : 0)));
+      const goldEarned = mult.bonusGoldPer25 > 0 ? Math.max(1, Math.floor(perkedXp / 25)) : Math.floor(perkedXp / 25);
+      next.gold = s.gold + goldEarned;
+      const xpResult = applyXpFn(next.xp, perkedXp);
       next.xp = xpResult.xpAfter;
       const result = evaluateAchievements(next);
       next.achievements = result.all;
       persist(next);
-      return { xp: mission.xp, leveledUp: xpResult.leveledUp, levelAfter: xpResult.levelAfter };
+      return { xp: perkedXp, leveledUp: xpResult.leveledUp, levelAfter: xpResult.levelAfter };
     },
     [persist],
   );
@@ -228,12 +246,13 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         events: [...stateRef.current.events, event],
       };
       const debuffedXp = Math.round((EVENT_CATEGORY_XP[e.category] ?? 25) * xpMultiplier(stateRef.current));
+      const { bonusGoldPer25 } = perkMultipliers(stateRef.current.skills ?? {});
       const nextWithActive = e.stat
         ? { ...next, lastActive: { ...next.lastActive, [e.stat]: Date.now() } }
         : next;
       const xpResult = applyXpFn(nextWithActive.xp, debuffedXp);
       nextWithActive.xp = xpResult.xpAfter;
-      nextWithActive.gold = nextWithActive.gold + Math.floor(debuffedXp / 25);
+      nextWithActive.gold = nextWithActive.gold + bonusGoldPer25;
       const result = evaluateAchievements(nextWithActive);
       nextWithActive.achievements = result.all;
       persist(nextWithActive);
@@ -265,6 +284,25 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     });
     return true;
   }, [persist]);
+
+  const unlockedSkills = useCallback(() => stateRef.current.skills ?? {}, []);
+
+  const unlockSkillNode = useCallback(
+    (nodeId: string): boolean => {
+      const s = stateRef.current;
+      const def = nodeDefById(nodeId);
+      if (!def) return false;
+      const unlocked = s.skills ?? {};
+      if (!canUnlockNode(def, unlocked, levelFromXp(s.xp), s.gold)) return false;
+      persist({
+        ...s,
+        gold: s.gold - def.goldCost,
+        skills: { ...unlocked, [def.id]: { unlockedAt: Date.now() } },
+      });
+      return true;
+    },
+    [persist],
+  );
 
   const fineXp = useCallback((amount: number) => {
     if (amount <= 0) return;
@@ -434,6 +472,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       completeGoal,
       deleteGoal,
       clearAll,
+      unlockSkillNode,
+      unlockedSkills,
       level,
     }),
     [
@@ -461,6 +501,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       completeGoal,
       deleteGoal,
       clearAll,
+      unlockSkillNode,
+      unlockedSkills,
       level,
     ],
   );

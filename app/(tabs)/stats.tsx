@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { HudHeader, lightHaptic, successHaptic } from "@/components/game/ui";
+import { SkillTrees } from "@/components/skill-trees";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { useGame } from "@/lib/game/store";
@@ -11,6 +12,7 @@ import { levelFromXp, STAT_DEFS } from "@/lib/game/types";
 export default function StatsScreen() {
   const colors = useColors();
   const game = useGame();
+  const [showSkills, setShowSkills] = React.useState(false);
 
   if (!game.loaded) {
     return (
@@ -161,6 +163,42 @@ export default function StatsScreen() {
             );
           })}
         </View>
+
+        {/* Skill Trees */}
+        <HudHeader
+          title="Skill Trees"
+          right={
+            <Text className="text-sm font-semibold" style={{ color: colors.gold }}>
+              {Object.keys(game.state.skills ?? {}).length}/12 unlocked
+            </Text>
+          }
+        />
+        {showSkills ? (
+          <SkillTrees root={false} />
+        ) : (
+          <Pressable
+            onPress={() => {
+              lightHaptic();
+              setShowSkills(true);
+            }}
+            style={({ pressed }) => ({
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.primary,
+              backgroundColor: colors.surface,
+              padding: 16,
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            })}
+          >
+            <Text style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: 16, color: colors.foreground }}>
+              🧭 Choose your Builder specialization
+            </Text>
+            <Text style={{ fontFamily: "SpaceGrotesk-Regular", fontSize: 13, color: colors.muted, marginTop: 4, lineHeight: 18 }}>
+              Branch into Full-Stack Engineer, AI Engineer, or Systems Architect — unlock perks like XP multipliers, gold boosts, and deep-work sprint bonuses.
+            </Text>
+            <Text style={{ fontFamily: "SpaceGrotesk-Medium", fontSize: 13, color: colors.primary, marginTop: 10 }}>Open Skill Trees →</Text>
+          </Pressable>
+        )}
 
         {/* Reset */}
         <View className="mt-6 items-center">

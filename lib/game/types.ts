@@ -129,6 +129,8 @@ export interface GameState {
   habits: Habit[];
   goals: Goal[];
   rewards: Reward[];
+  /** Skill tree node id → unlock record. */
+  skills: SkillTreeState;
   /** Stat key → epoch ms of its most recent XP/mission/habit activity (decay tracking). */
   lastActive: Record<StatKey, number>;
 }
@@ -292,4 +294,149 @@ export function checkInHabit(habit: Habit, stateXp: number, today: string): Habi
     newStreak: habitStreak(checkIns),
     alreadyChecked: false,
   };
+}
+
+// ── Skill Trees (V8) — Builder branches with unlockable perks ────────
+
+export type SkillTreeId = "fullstack" | "ai-engineer" | "systems-architect";
+
+export interface SkillTreeDef {
+  id: SkillTreeId;
+  label: string;
+  emoji: string;
+  tagline: string;
+  color: string; // hex accent
+}
+
+export type PerkKind =
+  | "xp-boost" // +% XP on Builder missions
+  | "gold-boost" // +% gold per 25 XP earned
+  | "sprint-bonus" // +% XP during deep-work sprints (missions >= 60 min)
+  | "stat-boost" // flat +N to Builder stat level display
+  | "mission-xp"; // +% XP on ALL missions
+
+export interface SkillNodeDef {
+  id: string;
+  label: string;
+  description: string;
+  tree: SkillTreeId;
+  /** Prerequisite node ids (within the same tree) that must be unlocked first. */
+  requires: string[];
+  /** Builder stat level required to unlock. */
+  builderLevelReq: number;
+  /** Gold cost to unlock. */
+  goldCost: number;
+  kind: PerkKind;
+  value: number; // pct or flat amount
+}
+
+export const SKILL_TREES: SkillTreeDef[] = [
+  {
+    id: "fullstack",
+    label: "Full-Stack Engineer",
+    emoji: "🧱",
+    tagline: "Ship products end to end — faster, cleaner, pricier.",
+    color: "#22D3EE",
+  },
+  {
+    id: "ai-engineer",
+    label: "AI Engineer",
+    emoji: "🤖",
+    tagline: "Wield AI as your weapon — agents, pipelines, leverage.",
+    color: "#A78BFA",
+  },
+  {
+    id: "systems-architect",
+    label: "Systems Architect",
+    emoji: "🏛️",
+    tagline: "Design systems that outlive trends and scale quietly.",
+    color: "#4ADE80",
+  },
+];
+
+/** Builder branches: 4 nodes per tree, chained linearly with a fork feel. */
+export const SKILL_NODES: SkillNodeDef[] = [
+  // Full-Stack Engineer
+  { id: "fs-rapid-prototyping", label: "Rapid Prototyping", description: "+10% XP on Builder missions — ship the first version, learn from it.", tree: "fullstack", requires: [], builderLevelReq: 2, goldCost: 2, kind: "xp-boost", value: 0.1 },
+  { id: "fs-client-work", label: "Client Shipper", description: "+10% XP on Builder missions — real clients sharpen real skills.", tree: "fullstack", requires: ["fs-rapid-prototyping"], builderLevelReq: 4, goldCost: 4, kind: "xp-boost", value: 0.1 },
+  { id: "fs-deep-sprints", label: "Deep Work Sprints", description: "+25% XP on missions 60+ min — reward the marathon sessions.", tree: "fullstack", requires: ["fs-client-work"], builderLevelReq: 6, goldCost: 6, kind: "sprint-bonus", value: 0.25 },
+  { id: "fs-mastery", label: "Full-Stack Mastery", description: "+15% XP on ALL missions — you build everything.", tree: "fullstack", requires: ["fs-deep-sprints"], builderLevelReq: 8, goldCost: 10, kind: "mission-xp", value: 0.15 },
+  // AI Engineer
+  { id: "ai-agent-workflows", label: "Agent Workflows", description: "+5 gold per 25 XP earned — let agents multiply your output.", tree: "ai-engineer", requires: [], builderLevelReq: 2, goldCost: 2, kind: "gold-boost", value: 5 },
+  { id: "ai-prompt-engineering", label: "Prompt Engineering", description: "+5 gold per 25 XP earned — the right prompt is worth XP.", tree: "ai-engineer", requires: ["ai-agent-workflows"], builderLevelReq: 4, goldCost: 4, kind: "gold-boost", value: 5 },
+  { id: "ai-twin-override", label: "Twin Override", description: "+3 gold per 25 XP earned — your Digital Twin works overtime.", tree: "ai-engineer", requires: ["ai-prompt-engineering"], builderLevelReq: 6, goldCost: 6, kind: "gold-boost", value: 3 },
+  { id: "ai-mastery", label: "AI Mastery", description: "+2 to displayed Builder level — the machine bows to you.", tree: "ai-engineer", requires: ["ai-twin-override"], builderLevelReq: 8, goldCost: 10, kind: "stat-boost", value: 2 },
+  // Systems Architect
+  { id: "sa-architecture", label: "System Design", description: "+10% XP on Builder missions — architecture earns.", tree: "systems-architect", requires: [], builderLevelReq: 2, goldCost: 2, kind: "xp-boost", value: 0.1 },
+  { id: "sa-automation", label: "Automation Core", description: "+10% XP on Builder missions — automate the boring.", tree: "systems-architect", requires: ["sa-architecture"], builderLevelReq: 4, goldCost: 4, kind: "xp-boost", value: 0.1 },
+  { id: "sa-resilience", label: "Resilient Systems", description: "+25% XP on missions 60+ min — stable systems survive deep work.", tree: "systems-architect", requires: ["sa-automation"], builderLevelReq: 6, goldCost: 6, kind: "sprint-bonus", value: 0.25 },
+  { id: "sa-mastery", label: "Architect Mastery", description: "+15% XP on ALL missions — everything is a system now.", tree: "systems-architect", requires: ["sa-resilience"], builderLevelReq: 8, goldCost: 10, kind: "mission-xp", value: 0.15 },
+];
+
+export type SkillTreeState = Record<string, { unlockedAt: number }>;
+
+export const SKILL_TREE_STORAGE_KEY = "lifeos_skills.v1";
+
+export function nodeDefById(id: string): SkillNodeDef | undefined {
+  return SKILL_NODES.find((n) => n.id === id);
+}
+
+export function nodesForTree(tree: SkillTreeId): SkillNodeDef[] {
+  return SKILL_NODES.filter((n) => n.tree === tree);
+}
+
+/** Can the player unlock this node right now? */
+export function canUnlockNode(
+  node: SkillNodeDef,
+  unlocked: SkillTreeState,
+  builderLevel: number,
+  gold: number,
+): boolean {
+  if (unlocked[node.id]) return false;
+  if (builderLevel < node.builderLevelReq) return false;
+  if (gold < node.goldCost) return false;
+  if (node.requires.some((r) => !unlocked[r])) return false;
+  return true;
+}
+
+/** Effective multipliers from all unlocked perks. */
+export function perkMultipliers(unlocked: SkillTreeState) {
+  let missionPct = 0; // applies to every XP gain
+  let builderPct = 0; // extra on missions with stat=builder
+  let sprintPct = 0; // extra when mission duration >= 60
+  let bonusGoldPer25 = 0;
+  let statBoost = 0;
+  for (const id of Object.keys(unlocked)) {
+    const def = nodeDefById(id);
+    if (!def) continue;
+    if (def.kind === "mission-xp") missionPct += def.value;
+    if (def.kind === "xp-boost") builderPct += def.value;
+    if (def.kind === "sprint-bonus") sprintPct += def.value;
+    if (def.kind === "gold-boost") bonusGoldPer25 += def.value;
+    if (def.kind === "stat-boost") statBoost += def.value;
+  }
+  return { missionPct, builderPct, sprintPct, bonusGoldPer25, statBoost };
+}
+
+/** Apply perk multipliers to an XP gain. */
+export function applyPerkXp(
+  xp: number,
+  unlocked: SkillTreeState,
+  opts: { stat: StatKey; durationMin?: number } = { stat: "builder" },
+): number {
+  const { missionPct, builderPct, sprintPct } = perkMultipliers(unlocked);
+  let result = xp;
+  result = result * (1 + missionPct);
+  if (opts.stat === "builder") result = result * (1 + builderPct);
+  if (opts.durationMin !== undefined && opts.durationMin >= 60) result = result * (1 + sprintPct);
+  return Math.round(result);
+}
+
+/** Apply perk bonuses to gold earned for an XP gain. */
+export function applyPerkGold(earnedGold: number, unlocked: SkillTreeState): number {
+  const { bonusGoldPer25 } = perkMultipliers(unlocked);
+  if (bonusGoldPer25 <= 0) return earnedGold;
+  // bonusGoldPer25 is granted per 25 XP earned; earnedGold * 25 approximates XP earned this tick
+  const xpEquivalent = Math.max(0, earnedGold * 25);
+  return Math.round(earnedGold + (xpEquivalent / 25) * bonusGoldPer25);
 }
