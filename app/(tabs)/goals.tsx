@@ -64,9 +64,9 @@ export default function GoalsScreen() {
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    height: 44,
+    height: 46,
   };
 
   return (
@@ -79,7 +79,7 @@ export default function GoalsScreen() {
           Goals
         </Text>
         <Text className="text-sm text-muted mt-1">
-          Big objectives broken into life quests · <Text className="font-bold" style={{ color: colors.gold }}>{totalXpEarned} XP</Text> earned from completed quests
+          Big objectives broken into life quests · <Text className="font-bold" style={{ color: colors.primary }}>{totalXpEarned} XP</Text> earned from completed quests
         </Text>
       </View>
 
@@ -94,11 +94,10 @@ export default function GoalsScreen() {
             <View
               className="rounded-2xl p-4 mb-3"
               style={{
-                backgroundColor: colors.surface,
                 borderWidth: 1,
-                borderColor: completed ? colors.success + "55" : colors.magenta + "55",
+                borderColor: completed ? colors.success + "55" : colors.primary + "66",
                 borderLeftWidth: 3,
-                borderLeftColor: completed ? colors.success : colors.magenta,
+                borderLeftColor: completed ? colors.success : colors.primary,
                 opacity: completed ? 0.65 : 1,
               }}
             >
@@ -113,7 +112,7 @@ export default function GoalsScreen() {
                       <Text style={{ fontSize: 11 }}>{s.emoji}</Text>
                       <Text className="text-[11px] font-semibold" style={{ color: s.color }}>{s.label}</Text>
                     </View>
-                    <Text className="text-sm font-extrabold" style={{ color: colors.gold }}>+{g.xp} XP</Text>
+                    <Text className="text-sm font-extrabold" style={{ color: colors.primary }}>+{g.xp} XP</Text>
                   </View>
                 </View>
                 {completed ? (
@@ -125,14 +124,18 @@ export default function GoalsScreen() {
                   <Pressable
                     onPress={() => handleComplete(g.id)}
                     style={({ pressed }) => ({
-                      backgroundColor: colors.magenta,
+                      backgroundColor: colors.primary,
                       paddingHorizontal: 12,
                       paddingVertical: 6,
                       borderRadius: 12,
                       transform: [{ scale: pressed ? 0.97 : 1 }],
+                      shadowColor: colors.primary,
+                      shadowOpacity: 0.3,
+                      shadowRadius: 6,
+                      elevation: 4,
                     })}
                   >
-                    <Text className="text-[11px] font-bold text-white">COMPLETE</Text>
+                    <Text className="text-[11px] font-bold" style={{ color: "#061016" }}>COMPLETE</Text>
                   </Pressable>
                 )}
               </View>
@@ -170,7 +173,6 @@ export default function GoalsScreen() {
                     paddingHorizontal: 10,
                     paddingVertical: 6,
                     borderRadius: 16,
-                    backgroundColor: colors.surface,
                     borderWidth: 1,
                     borderColor: colors.border,
                     transform: [{ scale: pressed ? 0.95 : 1 }],
@@ -197,7 +199,7 @@ export default function GoalsScreen() {
           width: 56,
           height: 56,
           borderRadius: 28,
-          backgroundColor: colors.magenta,
+          backgroundColor: colors.primary,
           alignItems: "center",
           justifyContent: "center",
           shadowColor: "#000",
@@ -207,13 +209,13 @@ export default function GoalsScreen() {
           transform: [{ scale: pressed ? 0.95 : 1 }],
         })}
       >
-        <IconSymbol name={showAdd ? "xmark" : "plus"} size={26} color="#fff" />
+        <IconSymbol name={showAdd ? "xmark" : "plus"} size={26} color="#061016" />
       </Pressable>
 
       {showAdd && (
         <View
           className="mx-5 mb-3 p-4 rounded-2xl gap-3"
-          style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.magenta }}
+          style={{borderWidth: 1, borderColor: colors.primary }}
         >
           <Text className="text-base font-bold text-foreground">New Quest</Text>
           <TextInput
@@ -268,7 +270,7 @@ export default function GoalsScreen() {
                     transform: [{ scale: pressed ? 0.95 : 1 }],
                   })}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: "600", color: selected ? "#0B0E12" : colors.muted }}>
+                  <Text style={{ fontSize: 12, fontWeight: "600", color: selected ? "#061016" : colors.muted }}>
                     {s.emoji} {s.label}
                   </Text>
                 </Pressable>
@@ -278,14 +280,18 @@ export default function GoalsScreen() {
           <Pressable
             onPress={handleAdd}
             style={({ pressed }) => ({
-              backgroundColor: colors.magenta,
-              paddingVertical: 12,
-              borderRadius: 14,
+              backgroundColor: colors.primary,
+              paddingVertical: 14,
+              borderRadius: 16,
               alignItems: "center",
               transform: [{ scale: pressed ? 0.97 : 1 }],
+              shadowColor: colors.primary,
+              shadowOpacity: 0.35,
+              shadowRadius: 8,
+              elevation: 5,
             })}
           >
-            <Text className="text-sm font-bold text-white">Accept Quest</Text>
+            <Text className="text-sm font-bold" style={{ color: "#061016" }}>Accept Quest</Text>
           </Pressable>
         </View>
       )}

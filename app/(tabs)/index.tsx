@@ -117,7 +117,6 @@ export default function CharacterScreen() {
         <View
           className="rounded-3xl p-6 items-center bg-surface"
           style={{
-            backgroundColor: colors.surface,
             borderWidth: 1,
             borderColor: colors.primary + "44",
             shadowColor: colors.primary,
@@ -139,12 +138,14 @@ export default function CharacterScreen() {
                 width: 96,
                 height: 96,
                 borderRadius: 48,
-                backgroundColor: colors.surface2,
                 alignItems: "center",
                 justifyContent: "center",
                 marginBottom: 12,
                 borderWidth: 2,
-                borderColor: colors.gold + "66",
+                borderColor: colors.primary + "77",
+                shadowColor: colors.primary,
+                shadowOpacity: 0.25,
+                shadowRadius: 12,
               }}
             >
               <Text style={{ fontSize: 52 }}>{profile.avatar}</Text>
@@ -168,8 +169,8 @@ export default function CharacterScreen() {
           <View className="flex-row items-center gap-2 mt-4">
             <StreakPill streak={game.streak()} />
             <View
-              className="flex-row items-center gap-1 px-3 py-1.5 rounded-full"
-              style={{ backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border }}
+              className="flex-row items-center gap-1 px-3 py-1.5 rounded-full bg-surface2"
+              style={{ borderWidth: 1, borderColor: colors.border }}
             >
               <Text className="text-xs text-muted">Today</Text>
               <Text className="text-sm font-bold text-foreground">
@@ -179,7 +180,7 @@ export default function CharacterScreen() {
           </View>
 
           <Text className="text-xs text-muted mt-3 text-center">
-            Today's potential XP: <Text className="font-bold" style={{ color: colors.gold }}>{potential} XP</Text>
+              Today's potential XP: <Text className="font-bold" style={{ color: colors.primary }}>{potential} XP</Text>
           </Text>
         </View>
 
@@ -197,16 +198,15 @@ export default function CharacterScreen() {
               <View
                 className="rounded-2xl p-4"
                 style={{
-                  backgroundColor: colors.surface,
                   borderWidth: 1,
-                  borderColor: colors.gold + "88",
+                  borderColor: colors.primary + "88",
                   borderLeftWidth: 3,
-                  borderLeftColor: colors.gold,
+                  borderLeftColor: colors.primary,
                 }}
               >
                 <Text className="text-base font-bold text-foreground leading-5">{rec.title}</Text>
                 <View className="flex-row items-center gap-2 mt-2">
-                  <Text className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ color: colors.gold, backgroundColor: colors.gold + "22" }}>
+                  <Text className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ color: colors.primary, backgroundColor: colors.primary + "22" }}>
                     +{rec.xp} XP
                   </Text>
                   <Text className="text-xs text-muted">{STAT_DEFS.find((s) => s.key === rec.stat)?.emoji} {STAT_DEFS.find((s) => s.key === rec.stat)?.label}</Text>
@@ -242,7 +242,7 @@ export default function CharacterScreen() {
                 {habitsCheckedToday}/{habits.length} done
               </Text>
             } />
-            <View className="rounded-2xl p-4 gap-2.5" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+            <View className="rounded-2xl p-4 gap-2.5" style={{borderWidth: 1, borderColor: colors.border }}>
               {habits.map((h) => {
                 const checked = h.checkIns.includes(today);
                 const streak = habitStreak(h.checkIns);
@@ -264,9 +264,9 @@ export default function CharacterScreen() {
                       paddingVertical: 8,
                       paddingHorizontal: 12,
                       borderRadius: 12,
-                      backgroundColor: checked ? colors.gold + "22" : colors.surface2,
+                      backgroundColor: checked ? colors.primary + "22" : colors.surface2,
                       borderWidth: 1,
-                      borderColor: checked ? colors.gold + "88" : colors.border,
+                      borderColor: checked ? colors.primary + "88" : colors.border,
                       transform: [{ scale: pressed ? 0.98 : 1 }],
                     })}
                   >
@@ -284,12 +284,12 @@ export default function CharacterScreen() {
                         borderRadius: 12,
                         alignItems: "center",
                         justifyContent: "center",
-                        backgroundColor: checked ? colors.gold : "transparent",
+                        backgroundColor: checked ? colors.primary : "transparent",
                         borderWidth: 1.5,
-                        borderColor: checked ? colors.gold : colors.border,
+                        borderColor: checked ? colors.primary : colors.border,
                       }}
                     >
-                      {checked && <IconSymbol name="checkmark" size={13} color="#0B0E12" />}
+                      {checked && <IconSymbol name="checkmark" size={13} color="#061016" />}
                     </View>
                   </Pressable>
                 );
@@ -310,7 +310,7 @@ export default function CharacterScreen() {
                 .filter((m) => m.status === "completed")
                 .reduce((s, m) => s + m.xp, 0)
                 .toString()}
-              color={colors.gold}
+              color={colors.primary}
               size={28}
             />
           </HudCard>
@@ -346,9 +346,13 @@ export default function CharacterScreen() {
               alignItems: "center",
               backgroundColor: colors.primary,
               transform: [{ scale: pressed ? 0.97 : 1 }],
+              shadowColor: colors.primary,
+              shadowOpacity: 0.3,
+              shadowRadius: 8,
+              elevation: 5,
             })}
           >
-            <Text className="text-sm font-bold" style={{ color: "#0B0E12", fontFamily: "SpaceGrotesk-Bold" }}>
+            <Text className="text-sm font-bold" style={{ color: "#061016", fontFamily: "SpaceGrotesk-Bold" }}>
               Open Missions
             </Text>
           </Pressable>
@@ -362,13 +366,12 @@ export default function CharacterScreen() {
               paddingVertical: 14,
               borderRadius: 16,
               alignItems: "center",
-              backgroundColor: colors.surface,
               borderWidth: 1,
               borderColor: colors.primary,
               transform: [{ scale: pressed ? 0.97 : 1 }],
             })}
           >
-            <Text className="text-sm font-bold text-foreground" style={{ fontFamily: "SpaceGrotesk-Bold" }}>Ask Director</Text>
+            <Text className="text-sm font-bold" style={{ color: colors.primary, fontFamily: "SpaceGrotesk-Bold" }}>Ask Director</Text>
           </Pressable>
         </View>
       </ScrollView>

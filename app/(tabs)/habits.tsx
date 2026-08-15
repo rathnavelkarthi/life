@@ -79,7 +79,7 @@ export default function HabitsScreen() {
           const streak = habitStreak(h.checkIns);
           const s = STAT_BY_KEY[h.stat];
           return (
-            <View className="rounded-2xl p-4 mb-3 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: checked ? colors.gold + "88" : colors.border }}>
+            <View className="rounded-2xl p-4 mb-3 bg-surface" style={{borderWidth: 1, borderColor: checked ? colors.gold + "88" : colors.border }}>
               <View className="flex-row items-center justify-between">
                 <View className="flex-1 pr-3">
                   <Text className="text-base font-bold text-foreground">{h.title}</Text>
@@ -94,22 +94,26 @@ export default function HabitsScreen() {
                 <View className="items-end gap-1.5">
                   <Text className="text-xs font-bold" style={{ color: colors.gold }}>🔥 {streak}</Text>
                   {checked ? (
-                    <View className="flex-row items-center gap-1 px-2 py-1 rounded-full" style={{ backgroundColor: colors.gold + "22" }}>
-                      <IconSymbol name="checkmark" size={12} color={colors.gold} />
-                      <Text className="text-[10px] font-bold" style={{ color: colors.gold }}>DONE</Text>
+                    <View className="flex-row items-center gap-1 px-2 py-1 rounded-full" style={{ backgroundColor: colors.primary + "22" }}>
+                      <IconSymbol name="checkmark" size={12} color={colors.primary} />
+                      <Text className="text-[10px] font-bold" style={{ color: colors.primary }}>DONE</Text>
                     </View>
                   ) : (
                     <Pressable
                       onPress={() => handleCheckIn(h.id)}
                       style={({ pressed }) => ({
-                        backgroundColor: colors.gold,
+                        backgroundColor: colors.primary,
                         paddingHorizontal: 12,
                         paddingVertical: 6,
                         borderRadius: 12,
                         transform: [{ scale: pressed ? 0.97 : 1 }],
+                        shadowColor: colors.primary,
+                        shadowOpacity: 0.3,
+                        shadowRadius: 6,
+                        elevation: 4,
                       })}
                     >
-                      <Text className="text-[11px] font-bold" style={{ color: "#0B0E12" }}>CHECK IN</Text>
+                      <Text className="text-[11px] font-bold" style={{ color: "#061016" }}>CHECK IN</Text>
                     </Pressable>
                   )}
                 </View>
@@ -150,7 +154,7 @@ export default function HabitsScreen() {
           width: 56,
           height: 56,
           borderRadius: 28,
-          backgroundColor: colors.gold,
+          backgroundColor: colors.primary,
           alignItems: "center",
           justifyContent: "center",
           shadowColor: "#000",
@@ -160,13 +164,13 @@ export default function HabitsScreen() {
           transform: [{ scale: pressed ? 0.95 : 1 }],
         })}
       >
-        <IconSymbol name={showAdd ? "xmark" : "plus"} size={26} color="#0B0E12" />
+        <IconSymbol name={showAdd ? "xmark" : "plus"} size={26} color="#061016" />
       </Pressable>
 
       {showAdd && (
         <View
           className="mx-5 mb-3 p-4 rounded-2xl gap-3"
-          style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.gold }}
+          style={{borderWidth: 1, borderColor: colors.primary }}
         >
           <Text className="text-base font-bold text-foreground">New Habit</Text>
           <TextInput
@@ -181,9 +185,9 @@ export default function HabitsScreen() {
               backgroundColor: colors.background,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 12,
+              borderRadius: 14,
               paddingHorizontal: 14,
-              height: 44,
+              height: 46,
             }}
           />
           <Text className="text-[11px] text-muted">Which stat does this feed?</Text>
@@ -218,14 +222,18 @@ export default function HabitsScreen() {
           <Pressable
             onPress={handleAdd}
             style={({ pressed }) => ({
-              backgroundColor: colors.gold,
-              paddingVertical: 12,
-              borderRadius: 14,
+              backgroundColor: colors.primary,
+              paddingVertical: 14,
+              borderRadius: 16,
               alignItems: "center",
               transform: [{ scale: pressed ? 0.97 : 1 }],
+              shadowColor: colors.primary,
+              shadowOpacity: 0.35,
+              shadowRadius: 8,
+              elevation: 5,
             })}
           >
-            <Text className="text-sm font-bold" style={{ color: "#0B0E12" }}>Start Habit</Text>
+            <Text className="text-sm font-bold" style={{ color: "#061016" }}>Start Habit</Text>
           </Pressable>
         </View>
       )}

@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, Text, View } from "react-native";
+import { Animated, Easing, Platform, Pressable, Text, View } from "react-native";
 
 import { useColors } from "@/hooks/use-colors";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,7 @@ export function mediumHaptic() {
   }
 }
 
-/** Animated XP progress bar with glow. */
+/** Animated XP progress bar with mint glow (reference: full-bleed mint CTAs). */
 export function XpBar({ xp }: { xp: number }) {
   const colors = useColors();
   const { current, next, progress } = xpToNextLevel(xp);
@@ -55,21 +55,21 @@ export function XpBar({ xp }: { xp: number }) {
   return (
     <View className="gap-1">
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 11, color: colors.muted, flex: 1, paddingRight: 8 }}>
+        <Text style={{ fontSize: 12, color: colors.muted, flex: 1, paddingRight: 8 }}>
           {Math.round(current).toLocaleString()} / {next.toLocaleString()} XP
         </Text>
-        <Text style={{ fontSize: 11, fontWeight: "600", color: colors.gold, flexShrink: 0 }}>
+        <Text style={{ fontSize: 12, fontWeight: "700", color: colors.primary, flexShrink: 0 }}>
           LVL {levelFromXp(xp)} → {levelFromXp(xp) + 1}
         </Text>
       </View>
-      <View className="h-4 rounded-full overflow-hidden" style={{ backgroundColor: colors.border }}>
+      <View className="h-4 rounded-full overflow-hidden bg-surface2" style={{ borderWidth: 1, borderColor: colors.border }}>
         <View
           className="h-4 rounded-full"
           style={{
             width: `${Math.max(2, display * 100)}%`,
-            backgroundColor: colors.gold,
-            shadowColor: colors.gold,
-            shadowOpacity: 0.5,
+            backgroundColor: colors.primary,
+            shadowColor: colors.primary,
+            shadowOpacity: 0.6,
             shadowRadius: 8,
             elevation: 4,
           }}
@@ -89,11 +89,11 @@ export function StatBar({ stat, xp }: { stat: StatDef; xp: number }) {
         <Text className="text-sm font-semibold text-foreground">
           {stat.emoji} {stat.label}
         </Text>
-        <Text className="text-xs" style={{ color: stat.color }}>
+        <Text className="text-xs font-semibold" style={{ color: stat.color }}>
           Lv {Math.floor(xp / 100) + 1}
         </Text>
       </View>
-      <View className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.border }}>
+      <View className="h-2 rounded-full overflow-hidden bg-surface2" style={{ borderWidth: 1, borderColor: colors.border }}>
         <View
           className="h-2 rounded-full"
           style={{ width: `${Math.min(100, (inLevel / 100) * 100)}%`, backgroundColor: stat.color }}
@@ -108,8 +108,8 @@ export function StreakPill({ streak }: { streak: number }) {
   const colors = useColors();
   return (
     <View
-      className="flex-row items-center gap-1 px-3 py-1.5 rounded-full"
-      style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
+      className="flex-row items-center gap-1.5 px-4 py-2 rounded-full bg-surface2"
+      style={{ borderWidth: 1, borderColor: colors.border }}
     >
       <Text style={{ fontSize: 14 }}>🔥</Text>
       <Text className="text-sm font-bold" style={{ color: colors.gold }}>
@@ -119,7 +119,7 @@ export function StreakPill({ streak }: { streak: number }) {
   );
 }
 
-/** Gold XP gain toast. */
+/** Mint XP gain toast. */
 export function XpToast({
   xp,
   leveledUp,
@@ -165,18 +165,18 @@ export function XpToast({
       pointerEvents="none"
     >
       <View
-        className="px-5 py-3 rounded-2xl items-center"
+        className="px-5 py-3.5 rounded-2xl items-center"
         style={{
           backgroundColor: leveledUp ? colors.magenta : colors.surface,
           borderWidth: 1,
-          borderColor: leveledUp ? colors.magenta : colors.gold,
-          shadowColor: "#000",
-          shadowOpacity: 0.4,
-          shadowRadius: 12,
+          borderColor: leveledUp ? colors.magenta : colors.primary,
+          shadowColor: leveledUp ? colors.magenta : colors.primary,
+          shadowOpacity: 0.35,
+          shadowRadius: 14,
           elevation: 8,
         }}
       >
-        <Text className="text-base font-bold" style={{ color: colors.gold }}>
+        <Text className="text-base font-bold" style={{ color: leveledUp ? "#fff" : colors.primary }}>
           {leveledUp ? `🎉 LEVEL UP — LEVEL ${levelAfter}!` : `+${xp} XP`}
         </Text>
         {leveledUp && <Text className="text-xs text-foreground mt-0.5">Your legend grows stronger</Text>}
@@ -185,20 +185,20 @@ export function XpToast({
   );
 }
 
-/** HUD-style section header with a left accent rule. */
+/** Clean section header with a mint accent rule (reference: 2px-stroke accents, negative space). */
 export function HudHeader({ title, right }: { title: string; right?: React.ReactNode }) {
   const colors = useColors();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 20, marginBottom: 10 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <View style={{ width: 3, height: 16, borderRadius: 2, backgroundColor: colors.gold }} />
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 24, marginBottom: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: colors.primary }} />
         <Text
           style={{
             fontFamily: "BarlowCondensed-SemiBold",
-            fontSize: 19,
+            fontSize: 20,
             letterSpacing: 2,
-            color: colors.muted,
-            textTransform: "uppercase",
+            
+            textTransform: "uppercase", color: "#FFFFFF",
           }}
         >
           {title}
@@ -209,7 +209,7 @@ export function HudHeader({ title, right }: { title: string; right?: React.React
   );
 }
 
-/** Elevated card with consistent RPG styling. */
+/** Elevated card with consistent Ink & Mint styling: deep-teal surface, 24px radius, thin teal border. */
 export function HudCard({
   children,
   className,
@@ -227,17 +227,55 @@ export function HudCard({
       className={cn("bg-surface rounded-3xl p-4", className)}
       style={[
         {
-          backgroundColor: colors.surface,
           borderWidth: 1,
           borderColor: colors.border,
-          borderRadius: 20,
-          padding: 16,
+          borderRadius: 24,
+          padding: 18,
         },
         style,
       ]}
     >
       {children}
     </View>
+  );
+}
+
+/** Full-bleed mint CTA button matching the reference's "Continue" style. */
+export function MintButton({
+  title,
+  onPress,
+  disabled,
+  dark = true,
+}: {
+  title: string;
+  onPress: () => void;
+  disabled?: boolean;
+  /** Text color inside the mint button (default dark ink). */
+  dark?: boolean;
+}) {
+  const colors = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => ({
+        height: 52,
+        borderRadius: 26,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: disabled ? colors.surface2 : colors.primary,
+        opacity: disabled ? 0.5 : 1,
+        transform: [{ scale: pressed ? 0.97 : 1 }],
+        shadowColor: colors.primary,
+        shadowOpacity: 0.35,
+        shadowRadius: 10,
+        elevation: 6,
+      })}
+    >
+      <Text style={{ fontSize: 16, fontWeight: "700", color: dark ? "#061016" : colors.foreground, fontFamily: "SpaceGrotesk-Medium" }}>
+        {title}
+      </Text>
+    </Pressable>
   );
 }
 

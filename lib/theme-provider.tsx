@@ -77,6 +77,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         "color-error": SchemeColors[colorScheme].error,
         "color-gold": SchemeColors[colorScheme].gold,
         "color-magenta": SchemeColors[colorScheme].magenta,
+        "color-tint": SchemeColors[colorScheme].tint,
       }),
     [colorScheme],
   );

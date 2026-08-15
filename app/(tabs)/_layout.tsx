@@ -53,7 +53,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="director"
         options={{
-          title: "AI Director",
+          title: "AI",
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="brain.head.profile" color={color} />,
         }}
       />

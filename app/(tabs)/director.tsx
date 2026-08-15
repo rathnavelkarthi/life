@@ -162,7 +162,7 @@ export default function DirectorScreen() {
         <View className="px-5 pt-2 pb-2 flex-row items-center gap-2">
           <View
             className="w-9 h-9 rounded-full items-center justify-center"
-            style={{ backgroundColor: colors.magenta + "33" }}
+            style={{ backgroundColor: colors.primary + "22", borderWidth: 1, borderColor: colors.primary + "66" }}
           >
             <Text style={{ fontSize: 18 }}>🤖</Text>
           </View>
@@ -176,7 +176,6 @@ export default function DirectorScreen() {
         <View
           className="mx-5 mb-2 p-4 rounded-2xl bg-surface"
           style={{
-            backgroundColor: colors.surface,
             borderWidth: 1,
             borderColor: colors.primary + "55",
             borderLeftWidth: 3,
@@ -192,7 +191,7 @@ export default function DirectorScreen() {
           </Text>
           <View className="mt-2">
             {briefing.rec ? (
-              <Text className="text-sm font-semibold" style={{ color: colors.gold }}>
+              <Text className="text-sm font-semibold" style={{ color: colors.primary }}>
                 ⚡ Recommended mission: {briefing.rec.title} (+{briefing.rec.xp} XP)
               </Text>
             ) : null}
@@ -228,7 +227,7 @@ export default function DirectorScreen() {
                 >
                   <Text
                     className="text-sm leading-5"
-                    style={{ color: isUser ? "#0B0E12" : colors.foreground, fontWeight: isUser ? "600" : "400" }}
+                    style={{ color: isUser ? "#061016" : colors.foreground, fontWeight: isUser ? "600" : "400" }}
                   >
                     {item.content}
                   </Text>
@@ -257,7 +256,6 @@ export default function DirectorScreen() {
                   paddingHorizontal: 12,
                   paddingVertical: 8,
                   borderRadius: 16,
-                  backgroundColor: colors.surface,
                   borderWidth: 1,
                   borderColor: colors.border,
                   transform: [{ scale: pressed ? 0.96 : 1 }],
@@ -280,7 +278,6 @@ export default function DirectorScreen() {
             onSubmitEditing={() => send(input)}
             className="flex-1 text-base text-foreground"
             style={{
-              backgroundColor: colors.surface,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 22,
@@ -302,9 +299,9 @@ export default function DirectorScreen() {
             })}
           >
             {chatMutation.isPending ? (
-              <ActivityIndicator size="small" color="#0B0E12" />
+              <ActivityIndicator size="small" color="#061016" />
             ) : (
-              <IconSymbol name="paperplane.fill" size={18} color="#0B0E12" />
+              <IconSymbol name="paperplane.fill" size={18} color="#061016" />
             )}
           </Pressable>
         </View>

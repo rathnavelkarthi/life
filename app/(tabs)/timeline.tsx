@@ -140,15 +140,15 @@ export default function TimelineScreen() {
               paddingVertical: 8,
               borderRadius: 16,
               marginRight: 6,
-              backgroundColor: i === selectedMonth ? colors.magenta + "33" : "transparent",
+              backgroundColor: i === selectedMonth ? colors.primary + "22" : "transparent",
               borderWidth: 1,
-              borderColor: i === selectedMonth ? colors.magenta : "transparent",
+              borderColor: i === selectedMonth ? colors.primary : "transparent",
               transform: [{ scale: pressed ? 0.96 : 1 }],
             })}
           >
             <Text
               className="text-sm font-semibold"
-              style={{ color: i === selectedMonth ? colors.magenta : colors.muted }}
+              style={{ color: i === selectedMonth ? colors.primary : colors.muted }}
             >
               {m}
             </Text>
@@ -176,7 +176,7 @@ export default function TimelineScreen() {
               </View>
               <View
                 className="flex-1 rounded-2xl p-3 bg-surface"
-                style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
+                style={{borderWidth: 1, borderColor: colors.border }}
               >
                 <View className="flex-row items-center justify-between">
                   <Text className="text-sm font-bold text-foreground flex-1 pr-2">{item.title}</Text>
@@ -240,7 +240,7 @@ export default function TimelineScreen() {
       {showAdd && (
         <View
           className="mx-5 mb-3 p-4 rounded-2xl gap-3 bg-surface"
-          style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary }}
+          style={{borderWidth: 1, borderColor: colors.primary }}
         >
           <Text className="text-base font-bold text-foreground">Log a Life Event</Text>
           <TextInput

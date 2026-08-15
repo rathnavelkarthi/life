@@ -55,3 +55,29 @@
 - [x] Unit tests extended (19 passing)
 - [x] Screenshot verification of all screens (dark theme)
 - [ ] Final checkpoint and delivery
+
+## V3 — UI redesign (reference-driven)
+
+### Design system
+- [x] Teal/mint dark palette: near-black ink background, deep teal surfaces, mint (#4EE3C4-ish) primary, subtle radial gradients (like reference screens)
+- [x] 60-30-10 color rule: ink 60%, teal surface 30%, mint accent 10%
+- [x] Consistent radius scale (16px cards, 24px hero, 12px inputs/buttons) and 2px-stroke borders with low-contrast teal tint
+- [x] Typography: keep display font; cleaner hierarchy, more negative space, generous section spacing
+- [x] Soft-glow mint accents on primary CTAs (full-bleed mint buttons with dark text, like reference)
+- [x] Clean bottom tab bar in ink with mint active state; clean page headers with back chevron
+
+### Screens
+- [x] Home (character card) redesign: dark glassy hero, mint XP bar
+- [x] Missions, Timeline, AI Director, Habits, Goals, Stats, Settings restyle
+- [x] Onboarding flow restyle to new palette
+
+### Splash
+- [x] Build programmatic splash screen (dark ink with teal glow + LifeOS mark, image-gen quota exceeded)
+- [x] Update splash config and app.config.ts splash backgrounds
+
+### QA
+- [x] Typecheck clean + 19 tests passing
+- [x] Screenshot verification of all 8 screens in new palette
+- [x] Cards fixed for static web preview (className bg-surface drives CSS vars)
+- [x] Tab labels shortened to prevent truncation; gold streaks consistent
+- [ ] Checkpoint and delivery

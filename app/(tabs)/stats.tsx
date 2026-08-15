@@ -54,16 +54,16 @@ export default function StatsScreen() {
 
         {/* Overview cards */}
         <View className="flex-row gap-3 mb-4">
-          <View className="flex-1 rounded-2xl p-4 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
-            <Text className="text-2xl font-extrabold" style={{ color: colors.gold }}>{todayTotal}</Text>
+          <View className="flex-1 rounded-2xl p-4 bg-surface" style={{borderWidth: 1, borderColor: colors.border }}>
+            <Text className="text-2xl font-extrabold" style={{ color: colors.primary }}>{todayTotal}</Text>
             <Text className="text-xs text-muted mt-1">XP today</Text>
           </View>
-          <View className="flex-1 rounded-2xl p-4 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+          <View className="flex-1 rounded-2xl p-4 bg-surface" style={{borderWidth: 1, borderColor: colors.border }}>
             <Text className="text-2xl font-extrabold text-foreground">{completed.length}</Text>
             <Text className="text-xs text-muted mt-1">Missions done</Text>
           </View>
-          <View className="flex-1 rounded-2xl p-4 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
-            <Text className="text-2xl font-extrabold" style={{ color: colors.magenta }}>{game.streak()}</Text>
+          <View className="flex-1 rounded-2xl p-4 bg-surface" style={{borderWidth: 1, borderColor: colors.border }}>
+            <Text className="text-2xl font-extrabold" style={{ color: colors.gold }}>{game.streak()}</Text>
             <Text className="text-xs text-muted mt-1">Day streak</Text>
           </View>
         </View>
@@ -72,7 +72,7 @@ export default function StatsScreen() {
         <HudHeader title="Last 7 Days" />
         <View
           className="flex-row items-end justify-between rounded-2xl p-4 gap-2"
-          style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, height: 150 }}
+          style={{borderWidth: 1, borderColor: colors.border, height: 150 }}
         >
           {weekData.map((d) => (
             <View key={d.label} className="items-center flex-1" style={{ height: "100%", justifyContent: "flex-end" }}>
@@ -87,7 +87,7 @@ export default function StatsScreen() {
               />
               <Text
                 className="text-[10px] mt-1 font-semibold"
-                style={{ color: d.isToday ? colors.gold : colors.muted }}
+                style={{ color: d.isToday ? colors.primary : colors.muted }}
               >
                 {d.label}
               </Text>
@@ -113,7 +113,6 @@ export default function StatsScreen() {
                 className="rounded-2xl p-3 items-center"
                 style={{
                   width: "31%",
-                  backgroundColor: colors.surface,
                   borderWidth: 1,
                   borderColor: isUnlocked ? colors.gold : colors.border,
                   opacity: isUnlocked ? 1 : 0.5,
@@ -130,7 +129,7 @@ export default function StatsScreen() {
 
         {/* Stat list recap */}
         <HudHeader title="Stat Classes" />
-        <View className="rounded-2xl p-4 gap-3 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+        <View className="rounded-2xl p-4 gap-3 bg-surface" style={{borderWidth: 1, borderColor: colors.border }}>
           {STAT_DEFS.map((s, i) => {
             // Same deterministic stat-XP model as the home HUD so the two
             // screens stay consistent.
@@ -182,7 +181,6 @@ export default function StatsScreen() {
               paddingVertical: 10,
               paddingHorizontal: 16,
               borderRadius: 14,
-              backgroundColor: colors.surface,
               borderWidth: 1,
               borderColor: colors.error,
               transform: [{ scale: pressed ? 0.97 : 1 }],

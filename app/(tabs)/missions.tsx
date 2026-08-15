@@ -74,7 +74,7 @@ export default function MissionsScreen() {
         <Text className="text-[11px] font-bold tracking-[2px] text-muted">MISSION AVAILABLE</Text>
         <Text className="text-2xl font-extrabold text-foreground">{dateLabel}</Text>
         <Text className="text-sm text-muted mt-1">
-          Today's potential XP: <Text className="font-bold" style={{ color: colors.gold }}>{potential} XP</Text>
+          Today's potential XP: <Text className="font-bold" style={{ color: colors.primary }}>{potential} XP</Text>
         </Text>
       </View>
 
@@ -89,7 +89,6 @@ export default function MissionsScreen() {
             <View
               className="rounded-2xl p-4 bg-surface"
               style={{
-                backgroundColor: colors.surface,
                 borderWidth: 1,
                 borderColor: done ? colors.success + "55" : colors.border,
                 opacity: done ? 0.6 : 1,
@@ -114,7 +113,7 @@ export default function MissionsScreen() {
                   </View>
                 </View>
                 <View className="items-end gap-1">
-                  <Text className="text-sm font-extrabold" style={{ color: colors.gold }}>
+                  <Text className="text-sm font-extrabold" style={{ color: colors.primary }}>
                     +{m.xp} XP
                   </Text>
                   {done ? (
@@ -131,9 +130,13 @@ export default function MissionsScreen() {
                         paddingVertical: 6,
                         borderRadius: 12,
                         transform: [{ scale: pressed ? 0.97 : 1 }],
+                        shadowColor: colors.primary,
+                        shadowOpacity: 0.3,
+                        shadowRadius: 6,
+                        elevation: 4,
                       })}
                     >
-                      <Text className="text-[11px] font-bold" style={{ color: "#0B0E12" }}>COMPLETE</Text>
+                      <Text className="text-[11px] font-bold" style={{ color: "#061016" }}>COMPLETE</Text>
                     </Pressable>
                   )}
                 </View>
@@ -159,7 +162,7 @@ export default function MissionsScreen() {
           width: 56,
           height: 56,
           borderRadius: 28,
-          backgroundColor: colors.magenta,
+          backgroundColor: colors.primary,
           alignItems: "center",
           justifyContent: "center",
           shadowColor: "#000",
@@ -169,13 +172,13 @@ export default function MissionsScreen() {
           transform: [{ scale: pressed ? 0.95 : 1 }],
         })}
       >
-        <IconSymbol name={showAdd ? "xmark" : "plus"} size={26} color="#fff" />
+          <IconSymbol name={showAdd ? "xmark" : "plus"} size={26} color="#061016" />
       </Pressable>
 
       {showAdd && (
         <View
           className="mx-5 mb-3 p-4 rounded-2xl gap-3"
-          style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.magenta }}
+          style={{borderWidth: 1, borderColor: colors.primary }}
         >
           <Text className="text-base font-bold text-foreground">New Custom Mission</Text>
           <TextInput
@@ -190,9 +193,9 @@ export default function MissionsScreen() {
               backgroundColor: colors.background,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 12,
+              borderRadius: 14,
               paddingHorizontal: 14,
-              height: 44,
+              height: 46,
             }}
           />
           <View className="flex-row gap-2">
@@ -209,9 +212,9 @@ export default function MissionsScreen() {
                 backgroundColor: colors.background,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 12,
+                borderRadius: 14,
                 paddingHorizontal: 14,
-                height: 44,
+                height: 46,
               }}
             />
             {statKeys.map((k) => {
@@ -242,14 +245,18 @@ export default function MissionsScreen() {
           <Pressable
             onPress={handleAddCustom}
             style={({ pressed }) => ({
-              backgroundColor: colors.magenta,
-              paddingVertical: 12,
-              borderRadius: 14,
+              backgroundColor: colors.primary,
+              paddingVertical: 14,
+              borderRadius: 16,
               alignItems: "center",
               transform: [{ scale: pressed ? 0.97 : 1 }],
+              shadowColor: colors.primary,
+              shadowOpacity: 0.35,
+              shadowRadius: 8,
+              elevation: 5,
             })}
           >
-            <Text className="text-sm font-bold text-white">Add Mission</Text>
+            <Text className="text-sm font-bold" style={{ color: "#061016" }}>Add Mission</Text>
           </Pressable>
         </View>
       )}

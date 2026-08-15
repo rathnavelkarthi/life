@@ -41,9 +41,9 @@ export default function SettingsScreen() {
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         {/* Theme toggle */}
-        <View className="rounded-2xl p-4 mb-5 flex-row items-center justify-between bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+        <View className="rounded-2xl p-4 mb-5 flex-row items-center justify-between bg-surface" style={{borderWidth: 1, borderColor: colors.border }}>
           <View className="flex-row items-center gap-3">
-            <IconSymbol name={theme.colorScheme === "dark" ? "moon.fill" : "sun.max.fill"} size={20} color={colors.gold} />
+            <IconSymbol name={theme.colorScheme === "dark" ? "moon.fill" : "sun.max.fill"} size={20} color={colors.primary} />
             <Text className="text-sm font-semibold text-foreground">Dark Mode</Text>
           </View>
           <Pressable
@@ -117,7 +117,6 @@ export default function SettingsScreen() {
             }}
             className="flex-1 text-base text-foreground"
             style={{
-              backgroundColor: colors.surface,
               borderWidth: 1,
               borderColor: nameApplied ? colors.border : colors.primary,
               borderRadius: 14,
@@ -142,7 +141,7 @@ export default function SettingsScreen() {
                 transform: [{ scale: pressed ? 0.95 : 1 }],
               })}
             >
-              <IconSymbol name="checkmark" size={20} color="#0B0E12" />
+              <IconSymbol name="checkmark" size={20} color="#061016" />
             </Pressable>
           )}
         </View>
@@ -163,15 +162,15 @@ export default function SettingsScreen() {
                   paddingHorizontal: 14,
                   paddingVertical: 9,
                   borderRadius: 14,
-                  backgroundColor: selected ? colors.magenta + "33" : colors.surface,
+                  backgroundColor: selected ? colors.primary + "33" : colors.surface,
                   borderWidth: 1,
-                  borderColor: selected ? colors.magenta : colors.border,
+                  borderColor: selected ? colors.primary : colors.border,
                   transform: [{ scale: pressed ? 0.96 : 1 }],
                 })}
               >
                 <Text
                   className="text-sm font-semibold"
-                  style={{ color: selected ? colors.magenta : colors.foreground }}
+                  style={{ color: selected ? colors.primary : colors.foreground }}
                 >
                   {c}
                 </Text>

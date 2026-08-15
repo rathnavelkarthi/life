@@ -11,6 +11,7 @@ export const themeColors: {
   error: { light: string; dark: string };
   gold: { light: string; dark: string };
   magenta: { light: string; dark: string };
+  tint: { light: string; dark: string };
 };
 
 declare const themeConfig: {

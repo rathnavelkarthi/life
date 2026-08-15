@@ -42,7 +42,7 @@ export default function OnboardingScreen() {
                 flex: 1,
                 height: 3,
                 borderRadius: 2,
-                backgroundColor: i <= step ? colors.gold : colors.border,
+                backgroundColor: i <= step ? colors.primary : colors.border,
               }}
             />
           ))}
@@ -57,7 +57,7 @@ export default function OnboardingScreen() {
             <Text className="text-base text-muted leading-6">
               Missions. XP. Levels. Streaks. Your habits, work, and dreams — all tracked as a living RPG.
             </Text>
-            <View className="rounded-2xl p-4 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary + "55" }}>
+            <View className="rounded-2xl p-4 bg-surface" style={{borderWidth: 1, borderColor: colors.primary + "55" }}>
               <Text className="text-sm font-bold text-foreground">What are you trying to become?</Text>
               <Text className="text-xs text-muted mt-1 leading-5">
                 The AI builds your Life Map from how you play. First, let's create your character.
@@ -76,7 +76,7 @@ export default function OnboardingScreen() {
                 transform: [{ scale: pressed ? 0.97 : 1 }],
               })}
             >
-              <Text className="text-base font-bold" style={{ color: "#0B0E12", fontFamily: "SpaceGrotesk-Bold" }}>
+              <Text className="text-base font-bold" style={{ color: "#061016", fontFamily: "SpaceGrotesk-Bold" }}>
                 Create Your Character
               </Text>
             </Pressable>
@@ -104,7 +104,6 @@ export default function OnboardingScreen() {
               className="text-lg text-foreground"
               autoFocus
               style={{
-                backgroundColor: colors.surface,
                 borderWidth: 1,
                 borderColor: colors.primary,
                 borderRadius: 16,
@@ -129,7 +128,7 @@ export default function OnboardingScreen() {
                   transform: [{ scale: pressed ? 0.97 : 1 }],
                 })}
               >
-                <Text className="text-base font-bold" style={{ color: name.trim() ? "#0B0E12" : colors.primary, fontFamily: "SpaceGrotesk-Bold" }}>
+                <Text className="text-base font-bold" style={{ color: name.trim() ? "#061016" : colors.primary, fontFamily: "SpaceGrotesk-Bold" }}>
                   Continue
                 </Text>
               </Pressable>
@@ -159,7 +158,7 @@ export default function OnboardingScreen() {
               Your class is your identity — you can change all of this anytime in Settings.
             </Text>
 
-            <View className="rounded-2xl p-4 gap-2 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+            <View className="rounded-2xl p-4 gap-2 bg-surface" style={{borderWidth: 1, borderColor: colors.border }}>
               <Text className="text-xs font-bold uppercase tracking-widest text-muted mb-1" style={{ letterSpacing: 1.5 }}>
                 Avatar
               </Text>
@@ -192,7 +191,7 @@ export default function OnboardingScreen() {
               </View>
             </View>
 
-            <View className="rounded-2xl p-4 gap-2 bg-surface" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+            <View className="rounded-2xl p-4 gap-2 bg-surface" style={{borderWidth: 1, borderColor: colors.border }}>
               <Text className="text-xs font-bold uppercase tracking-widest text-muted mb-1" style={{ letterSpacing: 1.5 }}>
                 Class
               </Text>
@@ -228,18 +227,18 @@ export default function OnboardingScreen() {
             <Pressable
               onPress={finish}
               style={({ pressed }) => ({
-                backgroundColor: colors.gold,
+                backgroundColor: colors.primary,
                 paddingVertical: 16,
                 borderRadius: 16,
                 alignItems: "center",
-                shadowColor: colors.gold,
+                shadowColor: colors.primary,
                 shadowOpacity: 0.4,
                 shadowRadius: 12,
                 elevation: 6,
                 transform: [{ scale: pressed ? 0.97 : 1 }],
               })}
             >
-              <Text className="text-base font-bold" style={{ color: "#0B0E12", fontFamily: "SpaceGrotesk-Bold" }}>
+              <Text className="text-base font-bold" style={{ color: "#061016", fontFamily: "SpaceGrotesk-Bold" }}>
                 Begin Your Legend
               </Text>
             </Pressable>
