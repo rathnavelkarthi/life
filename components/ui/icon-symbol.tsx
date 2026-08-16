@@ -50,6 +50,8 @@ const MAPPING = {
   "moon.fill": "dark-mode",
   "sun.max.fill": "light-mode",
   "exclamationmark.triangle.fill": "warning",
+  "envelope.fill": "email",
+  "camera.fill": "photo-camera",
 } as IconMapping;
 
 /**
@@ -69,5 +71,6 @@ export function IconSymbol({
   style?: StyleProp<TextStyle>;
   weight?: SymbolWeight;
 }) {
-  return <MaterialIcons color={color} size={size} name={MAPPING[name]} style={style} />;
+  const mapped = MAPPING[name] ?? "help-outline";
+  return <MaterialIcons color={color} size={size} name={mapped} style={style} />;
 }

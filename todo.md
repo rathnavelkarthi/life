@@ -173,3 +173,8 @@
 - [x] Score card tile layout fixed at 375px (ring 100, tiles 58%, labels one line)
 - [x] Typecheck + 19 tests + screenshot verification of all 5 redesigned tabs
 - [x] Checkpoint and delivery
+
+## V11 — Launch crash fix
+- [x] Global CrashBoundary in app/_layout.tsx (catches startup render errors, recovery screen with RETRY)
+- [x] Icon mapping hardening: envelope.fill/camera.fill added, fallback guard for unknown names
+- [x] Typecheck + tests + checkpoint

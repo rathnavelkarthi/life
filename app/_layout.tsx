@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as Font from "expo-font";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, View, Text } from "react-native";
+import React, { Component, useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, View, Text } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 import { Platform } from "react-native";
@@ -32,6 +32,67 @@ const DEFAULT_WEB_FRAME: Rect = { x: 0, y: 0, width: 0, height: 0 };
 export const unstable_settings = {
   anchor: "(tabs)",
 };
+
+/**
+ * Global error boundary: catches any render/startup error (including JS-only
+ * crashes that would otherwise force-close the app) and renders a recovery
+ * screen with a Retry button instead of crashing to the OS.
+ */
+function StartupFallback({ error, resetError }: { error: Error; resetError: () => void }) {
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, backgroundColor: "#0A0D14" }}>
+      <Text style={{ fontSize: 40 }}>⚠️</Text>
+      <Text style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: 18, color: "#F87171", marginTop: 16, textAlign: "center" }}>
+        LIFEOS HIT A SNAG
+      </Text>
+      <Text style={{ fontSize: 13, color: "#9BA1A6", marginTop: 8, textAlign: "center", lineHeight: 19 }}>
+        The game master caught an error while loading. Your save is safe — retry to continue.
+      </Text>
+      <Pressable
+        onPress={resetError}
+        style={({ pressed }) => ({
+          marginTop: 24,
+          backgroundColor: "#2EC4A8",
+          borderRadius: 12,
+          paddingVertical: 12,
+          paddingHorizontal: 28,
+          transform: [{ scale: pressed ? 0.96 : 1 }],
+        })}
+      >
+        <Text style={{ fontFamily: "SpaceGrotesk-Bold", fontSize: 15, color: "#061016" }}>RETRY</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export function StartupErrorBoundary({ children }: { children: React.ReactNode }) {
+  // A portable error boundary (RN 0.81 doesn't export a built-in ErrorBoundary
+  // yet). Catches render/startup errors so the app shows a recovery screen
+  // instead of force-closing to the OS.
+  return <CrashBoundary>{children}</CrashBoundary>;
+}
+
+type CrashBoundaryState = { error: Error | null };
+
+class CrashBoundary extends React.Component<{ children: React.ReactNode }, CrashBoundaryState> {
+  state: CrashBoundaryState = { error: null };
+
+  static getDerivedStateFromError(error: Error): CrashBoundaryState {
+    return { error };
+  }
+
+  componentDidCatch(error: Error) {
+    // Swallow: we never want a render error to force-close the app.
+    if (__DEV__) console.warn("[LifeOS] caught startup error:", error?.message);
+  }
+
+  render() {
+    if (this.state.error) {
+      return <StartupFallback error={this.state.error} resetError={() => this.setState({ error: null })} />;
+    }
+    return this.props.children;
+  }
+}
 
 export default function RootLayout() {
   const initialInsets = initialWindowMetrics?.insets ?? DEFAULT_WEB_INSETS;
@@ -138,6 +199,28 @@ export default function RootLayout() {
 
   if (shouldOverrideSafeArea) {
     return (
+      <StartupErrorBoundary>
+        <ThemeProvider>
+          {!fontsLoaded && (
+            <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0A0D14" }}>
+              <ActivityIndicator size="large" color="#FACC15" />
+              <Text style={{ color: "#8B96AA", marginTop: 16, fontSize: 14 }}>Loading LifeOS…</Text>
+            </View>
+          )}
+          <SafeAreaProvider initialMetrics={providerInitialMetrics}>
+            <SafeAreaFrameContext.Provider value={frame}>
+              <SafeAreaInsetsContext.Provider value={insets}>
+                {content}
+              </SafeAreaInsetsContext.Provider>
+            </SafeAreaFrameContext.Provider>
+          </SafeAreaProvider>
+        </ThemeProvider>
+      </StartupErrorBoundary>
+    );
+  }
+
+  return (
+    <StartupErrorBoundary>
       <ThemeProvider>
         {!fontsLoaded && (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0A0D14" }}>
@@ -145,26 +228,8 @@ export default function RootLayout() {
             <Text style={{ color: "#8B96AA", marginTop: 16, fontSize: 14 }}>Loading LifeOS…</Text>
           </View>
         )}
-        <SafeAreaProvider initialMetrics={providerInitialMetrics}>
-          <SafeAreaFrameContext.Provider value={frame}>
-            <SafeAreaInsetsContext.Provider value={insets}>
-              {content}
-            </SafeAreaInsetsContext.Provider>
-          </SafeAreaFrameContext.Provider>
-        </SafeAreaProvider>
+        <SafeAreaProvider initialMetrics={providerInitialMetrics}>{content}</SafeAreaProvider>
       </ThemeProvider>
-    );
-  }
-
-  return (
-    <ThemeProvider>
-      {!fontsLoaded && (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0A0D14" }}>
-          <ActivityIndicator size="large" color="#FACC15" />
-          <Text style={{ color: "#8B96AA", marginTop: 16, fontSize: 14 }}>Loading LifeOS…</Text>
-        </View>
-      )}
-      <SafeAreaProvider initialMetrics={providerInitialMetrics}>{content}</SafeAreaProvider>
-    </ThemeProvider>
+    </StartupErrorBoundary>
   );
 }
