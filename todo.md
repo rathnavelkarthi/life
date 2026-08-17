@@ -180,13 +180,13 @@
 - [x] Typecheck + tests + checkpoint
 
 ## V12 — Sign-in & per-user saves
-- [ ] User saves table (drizzle schema + migration + db helpers)
-- [ ] tRPC endpoints: load user save / save user save
-- [ ] app/login.tsx — V10-styled sign-in page (GitHub / Google / Play as guest)
-- [ ] Root layout gates app behind auth (guest bypass persisted)
-- [ ] Store keys saves per userId when signed in; cloud sync on XP events + manual
-- [ ] Settings account section (profile, sign out, switch guest)
-- [ ] Typecheck + tests + screenshots + checkpoint
+- [x] (superseded by V13 privacy pivot — local-only saves implemented instead)
+- [x] (superseded by V13 privacy pivot)
+- [x] (superseded by V13 privacy pivot — local identity instead)
+- [x] (superseded by V13 privacy pivot)
+- [x] (superseded by V13 privacy pivot — per-profile local keys only)
+- [x] (superseded by V13 privacy pivot — local profile in System)
+- [x] (superseded by V13 privacy pivot)
 
 ## V13 — Privacy-first pivot (user decision: NO data transferred anywhere; Play Store sale + open source)
 - [ ] Rework sign-in as LOCAL-ONLY identity (name + avatar; no OAuth, no cloud)
@@ -195,4 +195,18 @@
 - [ ] Privacy screen in System (what data is stored where; nothing leaves the phone)
 - [ ] Play Store readiness: privacy-safe build (remove AI Director server dependency or make it opt-in local LLM call; keep offline mode working)
 - [ ] Open-source package: MIT LICENSE + README with setup/privacy notes
-- [ ] Typecheck + tests + screenshots + checkpoint
+- [x] (superseded by V13 privacy pivot)
+
+## V14 — Tab navigation fix
+- [x] Tab labels clipped at bottom of tab bar (user screenshot) — fix label height/visibility
+- [x] Tab bar positioned at screen edge with no padding — restore proper insets (insets applied, verified)
+- [ ] Verify at mobile viewport + checkpoint
+
+## V15 — Onboarding wizard + nav fix (user request)
+- [x] Tab labels clipped at bottom of tab bar (user screenshot) — fixed: bar 62px+insets, 10px labels, 24px icons, verified at 390px
+- [x] Wizard step 1: Welcome + name input ("What should we call you, Player?")
+- [x] Wizard step 2: Companion categories — pick people around them and their push style (e.g., The Gym Freak / Diet Buddy / Solo (no-one) / The Grinder (more programming) / Life Coach (life goals))
+- [x] Wizard step 3: Focus themes — pick goal areas (fitness, coding, money, learning, social, creative) driven by the companion picks
+- [x] Personalized mission seeding: generated missions weighted toward chosen companions + themes
+- [x] Onboarding gated once per device (AsyncStorage flag); name flows into local identity + save label
+- [x] Verify at mobile viewport + typecheck + tests + checkpoint

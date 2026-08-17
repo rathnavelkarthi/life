@@ -129,10 +129,10 @@ interface GameContextValue {
 
 const GameContext = createContext<GameContextValue | null>(null);
 
-function makeInitialState(): GameState {
+function makeInitialState(themes: string[] = []): GameState {
   const s: GameState = { ...DEFAULT_STATE };
   const date = todayString();
-  s.missions = generateMissions(date, []);
+  s.missions = generateMissions(date, [], themes);
   return s;
 }
 
@@ -170,13 +170,13 @@ export function GameProvider({ children, userId = null }: GameProviderProps) {
             lastActive: { ...DEFAULT_STATE.lastActive, ...parsed.lastActive },
             skills: parsed.skills ?? {},
           };
-          const date = todayString();
-          // ensure missions exist for today
+            const date = todayString();
+          // ensure missions exist for today — weighted by the player's focus themes
           const todayCount = merged.missions.filter((m) => m.date === date).length;
           if (todayCount === 0) {
             merged.missions = [
               ...merged.missions.filter((m) => m.date === date),
-              ...generateMissions(date, merged.missions.filter((m) => m.date === date)),
+              ...generateMissions(date, merged.missions.filter((m) => m.date === date), merged.profile.themes ?? []),
             ];
           }
           setState(merged);
@@ -484,7 +484,8 @@ export function GameProvider({ children, userId = null }: GameProviderProps) {
   );
 
   const clearAll = useCallback(() => {
-    persist({ ...DEFAULT_STATE, missions: generateMissions(todayString(), []) });
+    const themes = stateRef.current.profile.themes ?? [];
+    persist({ ...DEFAULT_STATE, missions: generateMissions(todayString(), [], themes) });
     AsyncStorage.removeItem(storageKeyForUser(userId)).catch(() => {});
   }, [persist, userId]);
 

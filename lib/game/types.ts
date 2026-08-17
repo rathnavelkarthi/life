@@ -90,6 +90,10 @@ export interface Profile {
   className: string; // character class
   avatar: string; // emoji
   createdAt: number;
+  /** Companion archetype ids selected in onboarding (e.g. "gym-freak"). */
+  companions?: string[];
+  /** Focus theme ids selected in onboarding (e.g. "coding", "fitness"). */
+  themes?: string[];
 }
 
 export type DebuffId = "fatigue" | "isolation";

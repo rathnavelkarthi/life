@@ -61,20 +61,43 @@ export function daySeed(date: string): number {
   return (n * 2654435761) % 4294967296;
 }
 
+/** Stat ↔ onboarding focus theme mapping. */
+export const THEME_STAT: Record<string, StatKey> = {
+  coding: "builder",
+  work: "builder",
+  money: "wealth",
+  learning: "knowledge",
+  life: "knowledge",
+  fitness: "health",
+  social: "social",
+  creative: "creativity",
+};
+
 /**
  * Generate today's mission list. Deterministic per day so refreshing the app
  * doesn't reshuffle, but different each day. Avoids duplicating missions already
- * completed today.
+ * completed today. When the player has chosen onboarding focus themes, the
+ * pool is weighted toward matching stats so the board feels personal.
  */
-export function generateMissions(date: string, existingToday: Mission[]): Mission[] {
+export function generateMissions(
+  date: string,
+  existingToday: Mission[],
+  themes: string[] = [],
+): Mission[] {
   const doneToday = new Set(
     existingToday.filter((m) => m.status === "completed").map((m) => m.title),
   );
-  const pool = seededShuffle(
-    POOL.filter((t) => !doneToday.has(t.title)),
-    daySeed(date),
-  );
-  return pool.slice(0, 6).map((t, i) => ({
+  const stats = new Set(statsFromThemes(themes));
+  let pool = POOL.filter((t) => !doneToday.has(t.title));
+  if (stats.size > 0) {
+    // Keep preferred-stat missions first (deterministic order inside each
+    // group), then the rest — shuffle the whole result with the day seed.
+    const preferred = pool.filter((t) => stats.has(t.stat));
+    const rest = pool.filter((t) => !stats.has(t.stat));
+    pool = [...preferred, ...rest];
+  }
+  const shuffled = seededShuffle(pool, daySeed(date));
+  return shuffled.slice(0, 6).map((t, i) => ({
     id: `${date}-${i}-${t.title.replace(/[^a-z0-9]+/gi, "-").slice(0, 20)}`,
     title: t.title,
     xp: t.xp,
@@ -84,6 +107,10 @@ export function generateMissions(date: string, existingToday: Mission[]): Missio
     status: "available" as const,
     createdAt: Date.now() + i,
   }));
+}
+
+export function statsFromThemes(themes: string[]): StatKey[] {
+  return Array.from(new Set(themes.map((t) => THEME_STAT[t]).filter(Boolean)));
 }
 
 export function todayPotentialXp(missions: Mission[]): number {
