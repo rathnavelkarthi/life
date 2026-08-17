@@ -1,10 +1,11 @@
 import { z } from "zod";
+import * as db from "./db";
 
 import { COOKIE_NAME } from "../shared/const.js";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { invokeLLM } from "./_core/llm";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import {
   fetchGithubActivity,
   getCachedGmail,
@@ -232,6 +233,21 @@ Rules for your replies:
             error: err instanceof Error ? err.message : "Unknown error",
           };
         }
+      }),
+  }),
+
+  saves: router({
+    /** Load the signed-in user's cloud save (if any). */
+    load: protectedProcedure.query(async ({ ctx }) => {
+      const row = await db.getUserSave(ctx.user.id);
+      return row ? { payload: row.payload, checksum: row.checksum ?? null } : null;
+    }),
+    /** Persist the full game state for the signed-in user. */
+    store: protectedProcedure
+      .input(z.object({ payload: z.string().max(2_000_000) }))
+      .mutation(async ({ ctx, input }) => {
+        await db.putUserSave(ctx.user.id, input.payload);
+        return { ok: true } as const;
       }),
   }),
 

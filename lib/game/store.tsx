@@ -41,6 +41,26 @@ import {
 import { generateMissions, EVENT_CATEGORY_XP, todayString } from "./missions";
 
 const STORAGE_KEY = "lifeos-state-v1";
+const GUEST_KEY = "manus-lifeos-guest";
+
+export function storageKeyForUser(userId: number | null): string {
+  return userId ? `${STORAGE_KEY}-${userId}` : `${STORAGE_KEY}-guest`;
+}
+
+/** One-time import of the legacy shared save into the guest key, if present. */
+export async function migrateLegacySave() {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const already = await AsyncStorage.getItem(storageKeyForUser(null));
+    if (already) return;
+    await AsyncStorage.setItem(storageKeyForUser(null), raw);
+    // Wipe the legacy key so guest always gets the migrated copy once.
+    await AsyncStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore migration failures — the user just starts fresh.
+  }
+}
 
 export const DEFAULT_STATE: GameState = {
   profile: {
@@ -116,7 +136,13 @@ function makeInitialState(): GameState {
   return s;
 }
 
-export function GameProvider({ children }: { children: React.ReactNode }) {
+interface GameProviderProps {
+  children: React.ReactNode;
+  /** Signed-in user id (null = guest). Drives per-user storage + cloud sync. */
+  userId?: number | null;
+}
+
+export function GameProvider({ children, userId = null }: GameProviderProps) {
   const [state, setState] = useState<GameState>(DEFAULT_STATE);
   const [loaded, setLoaded] = useState(false);
   const stateRef = useRef(state);
@@ -125,7 +151,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        // First run ever: migrate the legacy shared save once.
+        await migrateLegacySave();
+        const key = storageKeyForUser(userId);
+        const raw = await AsyncStorage.getItem(key);
         if (raw) {
           const parsed = JSON.parse(raw) as GameState;
           // merge missing seeds
@@ -158,14 +187,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         setState(makeInitialState());
       } finally {
         setLoaded(true);
+        // V13 privacy pivot: saves stay on this device. No cloud transfer.
       }
     })();
   }, []);
 
   const persist = useCallback((next: GameState) => {
     setState(next);
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
-  }, []);
+    AsyncStorage.setItem(storageKeyForUser(userId), JSON.stringify(next)).catch(() => {});
+  }, [userId]);
+
+  // NOTE (V13 privacy pivot): all progress stays on this device. The cloud
+  // save sync functions were removed on purpose so no data ever leaves the phone.
 
   const updateProfile = useCallback(
     (patch: Partial<GameState["profile"]>) => {
@@ -452,8 +485,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const clearAll = useCallback(() => {
     persist({ ...DEFAULT_STATE, missions: generateMissions(todayString(), []) });
-    AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
-  }, [persist]);
+    AsyncStorage.removeItem(storageKeyForUser(userId)).catch(() => {});
+  }, [persist, userId]);
 
   const level = useMemo(() => levelFromXp(state.xp), [state.xp]);
 

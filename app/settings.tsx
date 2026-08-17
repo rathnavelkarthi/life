@@ -235,6 +235,11 @@ export default function SettingsScreen() {
               <View className="flex-1">
                 <Text className="text-sm font-bold text-foreground">{c.name}</Text>
                 <Text className="text-[11px] text-muted" numberOfLines={1}>{c.meta ?? c.detail}</Text>
+                <Text className="text-[10px] text-muted leading-3.5 mt-1" numberOfLines={2}>
+                  {c.name === "GitHub"
+                    ? "Read-only from the public GitHub API — nothing is uploaded."
+                    : "Stored on this device only — never sent anywhere."}
+                </Text>
               </View>
               {c.status === "connected" ? (
                 <View className="flex-row items-center gap-1 px-2 py-1 rounded-full" style={{ backgroundColor: colors.success + "22" }}>
@@ -248,14 +253,15 @@ export default function SettingsScreen() {
               )}
             </View>
           ))}
-          <Text className="text-[11px] text-muted leading-4">
-            GitHub is pulled live. Gmail & Instagram are snapshots from your connected accounts (rathnavelkarthi1@gmail.com, @rathna.ai) — the Director reads them as part of your Digital Twin.
+        </View>
+        <View className="rounded-2xl p-4 bg-surface mt-4" style={{ borderWidth: 1, borderColor: colors.border }}>
+          <Text className="text-[10px] font-bold" style={{ color: colors.primary, letterSpacing: 2 }}>PRIVACY PLEDGE</Text>
+          <Text className="text-xs text-muted mt-1 leading-4">
+            LifeOS is 100% local-first. Your save file, stats, timeline, and life
+            events live only on this device. Signals from connected accounts are
+            read for your eyes only and are never uploaded, shared, or sold.
           </Text>
         </View>
-
-        <Text className="text-xs text-muted mt-4">
-          Your progression, missions, timeline, and achievements are saved on this device. Start a New Game from the Character tab.
-        </Text>
       </ScrollView>
     </ScreenContainer>
   );

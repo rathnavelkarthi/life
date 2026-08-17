@@ -25,4 +25,17 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+/**
+ * Per-user LifeOS game saves synced to the cloud.
+ * One row per user; the full GameState JSON lives in `payload`.
+ */
+export const userSaves = mysqlTable("user_saves", {
+  userId: int("userId").primaryKey(),
+  payload: text("payload").notNull(),
+  /** Hash of the payload used for simple conflict detection. */
+  checksum: varchar("checksum", { length: 16 }),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type UserSave = typeof userSaves.$inferSelect;
+export type InsertUserSave = typeof userSaves.$inferInsert;

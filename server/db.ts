@@ -90,3 +90,46 @@ export async function getUserByOpenId(openId: string) {
 }
 
 // TODO: add feature queries here as your schema grows.
+
+import { userSaves, type InsertUserSave } from "../drizzle/schema";
+
+/**
+ * Simple checksum so client and server can detect stale saves.
+ */
+export function simpleChecksum(payload: string): string {
+  let hash = 0;
+  for (let i = 0; i < payload.length; i++) {
+    hash = (hash * 31 + payload.charCodeAt(i)) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+export async function getUserSave(userId: number) {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot get user save: database not available");
+    return undefined;
+  }
+  const result = await db
+    .select()
+    .from(userSaves)
+    .where(eq(userSaves.userId, userId))
+    .limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function putUserSave(userId: number, payload: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const row: InsertUserSave = {
+    userId,
+    payload,
+    checksum: simpleChecksum(payload),
+  };
+  await db
+    .insert(userSaves)
+    .values(row)
+    .onDuplicateKeyUpdate({
+      set: { payload: row.payload, checksum: row.checksum, updatedAt: new Date() },
+    });
+}

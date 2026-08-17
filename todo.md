@@ -178,3 +178,21 @@
 - [x] Global CrashBoundary in app/_layout.tsx (catches startup render errors, recovery screen with RETRY)
 - [x] Icon mapping hardening: envelope.fill/camera.fill added, fallback guard for unknown names
 - [x] Typecheck + tests + checkpoint
+
+## V12 — Sign-in & per-user saves
+- [ ] User saves table (drizzle schema + migration + db helpers)
+- [ ] tRPC endpoints: load user save / save user save
+- [ ] app/login.tsx — V10-styled sign-in page (GitHub / Google / Play as guest)
+- [ ] Root layout gates app behind auth (guest bypass persisted)
+- [ ] Store keys saves per userId when signed in; cloud sync on XP events + manual
+- [ ] Settings account section (profile, sign out, switch guest)
+- [ ] Typecheck + tests + screenshots + checkpoint
+
+## V13 — Privacy-first pivot (user decision: NO data transferred anywhere; Play Store sale + open source)
+- [ ] Rework sign-in as LOCAL-ONLY identity (name + avatar; no OAuth, no cloud)
+- [ ] Per-profile local saves kept (profile = separate AsyncStorage key); drop cloud save sync paths
+- [ ] Local "connections" panel: GitHub username entry, Gmail/Instagram notes stored on-device only
+- [ ] Privacy screen in System (what data is stored where; nothing leaves the phone)
+- [ ] Play Store readiness: privacy-safe build (remove AI Director server dependency or make it opt-in local LLM call; keep offline mode working)
+- [ ] Open-source package: MIT LICENSE + README with setup/privacy notes
+- [ ] Typecheck + tests + screenshots + checkpoint
